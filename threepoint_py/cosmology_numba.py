@@ -1,0 +1,451 @@
+import numpy as np
+from scipy.interpolate import interp1d
+import scipy.integrate as integrate
+import numba
+import numba as nb
+from numba import njit, types
+from numba.typed import Dict
+import math
+
+
+c_over_H0=2997.92
+
+
+@njit(fastmath=True)
+def bispec_(k1, k2, k3, z, D1_, r_sigma_, n_eff_, sigma8, nS, h, OmC, OmM, OmB, OmL, w, norm_P):
+
+        q = np.array(
+            [0, k1 * r_sigma_, k2 * r_sigma_, k3 * r_sigma_]
+        )  # dimensionless wavenumbers
+
+        # sorting q[i] so that q[1] >= q[2] >= q[3]
+        q[1:4] = sorted(q[1:4], reverse=True)
+        r1 = q[3] / q[1]
+        r2 = (q[2] + q[3] - q[1]) / q[1]
+
+        q[1], q[2], q[3] = k1 * r_sigma_, k2 * r_sigma_, k3 * r_sigma_
+        logsigma8z = np.log10(D1_ * sigma8)
+
+        # 1-halo term parameters in Eq.(B7)
+        an = 10 ** (
+            -2.167
+            - 2.944 * logsigma8z
+            - 1.106 * logsigma8z**2
+            - 2.865 * logsigma8z**3
+            - 0.310 * r1 ** (10 ** (0.182 + 0.57 * n_eff_))
+        )
+        bn = 10 ** (
+            -3.428 - 2.681 * logsigma8z + 1.624 * logsigma8z**2 - 0.095 * logsigma8z**3
+        )
+        cn = 10 ** (0.159 - 1.107 * n_eff_)
+        alphan = 10 ** (
+            -4.348
+            - 3.006 * n_eff_
+            - 0.5745 * n_eff_**2
+            + 10 ** (-0.9 + 0.2 * n_eff_) * r2**2
+        )
+        if alphan > 1.0 - (2.0 / 3.0) * nS:
+            alphan = 1.0 - (2.0 / 3.0) * nS
+        betan = 10 ** (
+            -1.731
+            - 2.845 * n_eff_
+            - 1.4995 * n_eff_**2
+            - 0.2811 * n_eff_**3
+            + 0.007 * r2
+        )
+
+        # 1-halo term bispectrum in Eq.(B4)
+        BS1h = 1.0
+        for i in range(1, 4):
+            BS1h *= (
+                1.0
+                / (an * q[i] ** alphan + bn * q[i] ** betan)
+                / (1.0 + 1.0 / (cn * q[i]))
+            )
+
+        # 3-halo term parameters in Eq.(B9)
+        fn = 10 ** (-10.533 - 16.838 * n_eff_ - 9.3048 * n_eff_**2 - 1.8263 * n_eff_**3)
+        gn = 10 ** (2.787 + 2.405 * n_eff_ + 0.4577 * n_eff_**2)
+        hn = 10 ** (-1.118 - 0.394 * n_eff_)
+        mn = 10 ** (-2.605 - 2.434 * logsigma8z + 5.71 * logsigma8z**2)
+        nn = 10 ** (-4.468 - 3.08 * logsigma8z + 1.035 * logsigma8z**2)
+        mun = 10 ** (
+            15.312 + 22.977 * n_eff_ + 10.9579 * n_eff_**2 + 1.6586 * n_eff_**3
+        )
+        nun = 10 ** (1.347 + 1.246 * n_eff_ + 0.4525 * n_eff_**2)
+        pn = 10 ** (0.071 - 0.433 * n_eff_)
+        en = 10 ** (-0.632 + 0.646 * n_eff_)
+
+        PSE = np.zeros(4)
+        for i in range(1, 4):
+            PSE[i] = (1.0 + fn * q[i] ** 2) / (
+                1.0 + gn * q[i] + hn * q[i] ** 2
+            ) * D1_**2 * linear_pk_(q[i] / r_sigma_, h, OmC, OmM, OmB, norm_P, nS) + 1.0 / (
+                mn * q[i] ** mun + nn * q[i] ** nun
+            ) / (
+                1.0 + (pn * q[i]) ** -3
+            )
+
+        # 3-halo term bispectrum in Eq.(B5)
+        BS3h = 2.0 * (
+            F2_(k1, k2, k3, z, D1_, r_sigma_, sigma8, OmM, OmL, w) * PSE[1] * PSE[2]
+            + F2_(k2, k3, k1, z, D1_, r_sigma_, sigma8, OmM, OmL, w) * PSE[2] * PSE[3]
+            + F2_(k3, k1, k2, z, D1_, r_sigma_, sigma8, OmM, OmL, w) * PSE[3] * PSE[1]
+        )
+        for i in range(1, 4):
+            BS3h *= 1.0 / (1.0 + en * q[i])
+
+        return BS1h + BS3h
+
+@njit(fastmath=True)
+def linear_pk_(k, h, OmC, OmM, OmB, norm_P, nS):
+        # Eisenstein & Hu linear P(k) (no wiggles)
+
+        k *= h  # unit conversion from [h/Mpc] to [1/Mpc]
+
+        fc = OmC / OmM
+        fb = OmB / OmM
+        theta = 2.728 / 2.7
+        pc = 0.25 * (5.0 - np.sqrt(1.0 + 24.0 * fc))
+
+        omh2 = OmM * h * h
+        ombh2 = OmB * h * h
+
+        zeq = 2.5e4 * omh2 / theta**4
+        b1 = 0.313 * omh2**-0.419 * (1.0 + 0.607 * omh2**0.674)
+        b2 = 0.238 * omh2**0.223
+        zd = 1291.0 * omh2**0.251 / (1.0 + 0.659 * omh2**0.828) * (1.0 + b1 * ombh2**b2)
+        yd = (1.0 + zeq) / (1.0 + zd)
+        sh = 44.5 * np.log(9.83 / omh2) / np.sqrt(1.0 + 10.0 * ombh2**0.75)
+
+        alnu = (
+            fc
+            * (5.0 - 2.0 * pc)
+            / 5.0
+            * (1.0 - 0.553 * fb + 0.126 * fb**3)
+            * (1.0 + yd) ** -pc
+            * (1.0 + 0.5 * pc * (1.0 + 1.0 / (7.0 * (3.0 - 4.0 * pc))) / (1.0 + yd))
+        )
+        geff = omh2 * (
+            np.sqrt(alnu) + (1.0 - np.sqrt(alnu)) / (1.0 + (0.43 * k * sh) ** 4)
+        )
+        qeff = k / geff * theta * theta
+
+        L = np.log(2.718281828 + 1.84 * np.sqrt(alnu) * qeff / (1.0 - 0.949 * fb))
+        C = 14.4 + 325.0 / (1.0 + 60.5 * qeff**1.11)
+
+        delk = (
+            norm_P**2
+            * (k * 2997.9 / h) ** (3.0 + nS)
+            * (L / (L + C * qeff**2)) ** 2
+        )
+        pk = 2.0 * np.pi * np.pi / (k**3) * delk
+
+        return h**3 * pk
+
+@njit(fastmath=True)
+def F2_(k1, k2, k3, z, D1, r_sigma, sigma8, OmM, OmL, w):
+
+        q = k3 * r_sigma
+
+        logsigma8z = np.log10(D1 * sigma8)
+        a = 1.0 / (1.0 + z)
+        omz = OmM / (
+            OmM + OmL * a ** (-3.0 * w)
+        )  # Omega matter at z
+
+        dn = 10.0 ** (-0.483 + 0.892 * logsigma8z - 0.086 * omz)
+
+        return F2_tree_(k1, k2, k3) + dn * q
+
+@njit(fastmath=True)
+def F2_tree_(k1, k2, k3):
+        costheta12 = 0.5 * (k3 * k3 - k1 * k1 - k2 * k2) / (k1 * k2)
+        return (
+            (5.0 / 7.0)
+            + 0.5 * costheta12 * (k1 / k2 + k2 / k1)
+            + (2.0 / 7.0) * costheta12 * costheta12
+        )
+        
+@njit(fastmath=True)       
+def bispec_tree_(k1, k2, k3, D1, h, OmC, OmM, OmB, norm_P, nS):
+
+        # Compute the tree-level bispectrum
+        return (
+            (D1**4)
+            * 2.0
+            * (
+                F2_tree_(k1, k2, k3) * linear_pk_(k1, h, OmC, OmM, OmB, norm_P, nS) * linear_pk_(k2, h, OmC, OmM, OmB, norm_P, nS)
+                + F2_tree_(k2, k3, k1) * linear_pk_(k2, h, OmC, OmM, OmB, norm_P, nS) * linear_pk_(k3, h, OmC, OmM, OmB, norm_P, nS)
+                + F2_tree_(k3, k1, k2) * linear_pk_(k3, h, OmC, OmM, OmB, norm_P, nS) * linear_pk_(k1, h, OmC, OmM, OmB, norm_P, nS)
+            )
+        )
+
+
+
+@njit(fastmath=True)
+def lgr_func_(j, la, y, OmM, OmL, w):
+    if j == 0:
+        return y[1][0]
+    elif j == 1:
+        a = np.exp(la)
+        g = (
+            -0.5
+            * (
+                5.0 * OmM
+                + (5.0 - 3 * w) * OmL * np.power(a, -3.0 * w)
+            )
+            * y[1]
+        )
+        -1.5 * (1.0 - w) * OmL * np.power(a, -3.0 * w) * y[0]
+        g = g / (OmM + OmL * np.power(a, -3.0 * w))
+        return g[0]
+    else:
+        raise ValueError("lgr_func: j not a valid value.")
+
+@njit(fastmath=True)
+def lgr_(z, OmM, OmL, w, eps=1e-4):
+    """Linear growth rate. Uses Runge-Kutta method to integrate the differential equation
+
+    Args:
+        z (_type_): _description_
+        eps (_type_, optional): _description_. Defaults to 1e-10.
+
+    Returns:
+        _type_: _description_
+    """
+    a = 1.0 / (1.0 + z)
+    a0 = 1.0 / 1100.0
+
+    yp = -1.0
+    n = 10
+
+    while True:
+        n *= 2
+        h = (np.log(a) - np.log(a0)) / n
+
+        x = np.log(a0)
+        y = np.array([1.0, 0.0]).reshape(2, 1)
+
+        for i in range(n):
+            k1 = np.array([h * lgr_func_(j, x, y, OmM, OmL, w) for j in range(2)]).reshape(2,1)
+            y2 = y + 0.5 * k1
+            k2 = np.array([h * lgr_func_(j, x + 0.5 * h, y2, OmM, OmL, w) for j in range(2)]).reshape(2,1)
+            y3 = y + 0.5 * k2
+            k3 = np.array([h * lgr_func_(j, x + 0.5 * h, y3, OmM, OmL, w) for j in range(2)]).reshape(2,1)
+            y4 = y + k3
+            k4 = np.array([h * lgr_func_(j, x + h, y4, OmM, OmL, w) for j in range(2)]).reshape(2,1)
+
+            y += (k1 + k4) / 6.0 + (k2 + k3) / 3.0
+            x += h
+            
+        if(abs(y[0][0] / yp - 1.0) < 0.1 * eps):
+            break
+        yp = y[0][0]
+
+    return a * y[0]
+
+@njit(fastmath=True)
+def window_(x, i):
+    if i == 0:
+        return 3.0 / x**3 * (np.sin(x) - x * np.cos(x))  # top hat
+    elif i == 1:
+        return np.exp(-0.5 * x * x)  # gaussian
+    elif i == 2:
+        return x * np.exp(-0.5 * x * x)  # 1st derivative gaussian
+    elif i == 3:
+        return x * x * (1 - x * x) * np.exp(-x * x)
+    elif i == 4:
+        return (
+            3 * (x * x - 3) * np.sin(x) + 9 * x * np.cos(x)
+        ) / x**4  # 1st derivative top hat
+    else:
+        print("Window function not defined")
+        return -1
+
+@njit(fastmath=True)
+def sigmam_(r, j, h, OmC, OmM, OmB, norm_P, nS, sigma8, eps=1e-4):
+    if sigma8 < 1e-8:
+        return 0
+
+    k1 = 2.0 * np.pi / r
+    k2 = 2.0 * np.pi / r
+
+    xxpp = -1.0
+    while True:
+        k1 /= 10.0
+        k2 *= 2.0
+
+        a = np.log(k1)
+        b = np.log(k2)
+
+        xxp = -1.0
+        n = 2
+        while True:
+            n *= 2
+            hh = (b - a) / n
+
+            xx = 0.0
+            for i in range(1, n):
+                k = np.exp(a + hh * i)
+                if j < 3:
+                    xx += k * k * k * linear_pk_(k, h, OmC, OmM, OmB, norm_P, nS) * window_(k * r, j) ** 2
+                else:
+                    xx += k * k * k * linear_pk_(k, h, OmC, OmM, OmB, norm_P, nS) * window_(k * r, j)
+            if j < 3:
+                xx += 0.5 * (
+                    k1 * k1 * k1 * linear_pk_(k1, h, OmC, OmM, OmB, norm_P, nS) * window_(k1 * r, j) ** 2
+                    + k2
+                    * k2
+                    * k2
+                    * linear_pk_(k2, h, OmC, OmM, OmB, norm_P, nS)
+                    * window_(k2 * r, j) ** 2
+                )
+            else:
+                xx += 0.5 * (
+                    k1 * k1 * k1 * linear_pk_(k1, h, OmC, OmM, OmB, norm_P, nS) * window_(k1 * r, j)
+                    + k2 * k2 * k2 * linear_pk_(k2, h, OmC, OmM, OmB, norm_P, nS) * window_(k2 * r, j)
+                )
+
+            xx *= hh
+
+            if(abs((xx - xxp) / xx) < eps):
+                break
+            xxp = xx
+
+        if(abs((xx - xxpp) / xx) < eps):
+            break
+        xxpp = xx
+
+    if j < 3:
+        return np.sqrt(xx / (2.0 * np.pi * np.pi))
+    else:
+        return xx / (2.0 * np.pi * np.pi)
+
+@njit(fastmath=True)
+def calc_r_sigma_(D1, h, OmC, OmM, OmB, norm_P, nS, sigma8, eps=1e-4):
+    if sigma8 < 1e-8:
+        return 0
+
+    k1 = k2 = 1.0
+    while True:
+        if D1 * sigmam_(1.0 / k1, 1, h, OmC, OmM, OmB, norm_P, nS, sigma8) < 1.0:
+            break
+        k1 *= 0.5
+
+    while True:
+        if D1 * sigmam_(1.0 / k2, 1, h, OmC, OmM, OmB, norm_P, nS, sigma8) > 1.0:
+            break
+        k2 *= 2.0
+
+    while True:
+        k = 0.5 * (k1 + k2)
+        if D1 * sigmam_(1.0 / k, 1, h, OmC, OmM, OmB, norm_P, nS, sigma8) < 1.0:
+            k1 = k
+        elif D1 * sigmam_(1.0 / k, 1, h, OmC, OmM, OmB, norm_P, nS, sigma8) > 1.0:
+            k2 = k
+        if D1 * sigmam_(1.0 / k, 1, h, OmC, OmM, OmB, norm_P, nS, sigma8) == 1.0 or abs(k2 / k1 - 1.0) < eps * 0.1:
+            break
+
+    return 1.0 / k
+
+
+
+
+
+
+class cosmology:
+    def __init__(
+        self,
+        h=0.7,
+        sigma8=0.8,
+        OmB=0.05,
+        OmC=0.25,
+        nS=0.96,
+        w=-1,
+        OmL=0.7,
+        A_IA=0,
+        zmin=0,
+        zmax=3,
+        zbins=256,
+    ):
+
+        self.h = h
+        self.sigma8 = sigma8
+        self.OmB = OmB
+        self.OmC = OmC
+        self.nS = nS
+        self.w = w
+        self.OmL = OmL
+        self.OmM = OmB + OmC
+        self.A_IA = A_IA
+
+        self.precomputations(zmin, zmax, zbins)
+
+    
+    def precomputations(self, zmin, zmax, zbins, verbose=True):
+
+        self.norm_P = 1  # initial setting, is overridden in next step
+        self.norm_P = self.sigma8 / sigmam_(8.0, 0, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS, self.sigma8)
+        print(self.norm_P)
+
+        zarr = np.linspace(zmin, zmax, zbins)
+        if verbose:
+            print("Currently setting up D1")
+        D1_arr = np.array([lgr_(z, self.OmM, self.OmL, self.w) for z in zarr] / lgr_(0.0, self.OmM, self.OmL, self.w)).flatten()
+        if verbose:
+            print("Currently setting up r_sigma")
+        r_sigma_arr = np.array([calc_r_sigma_(D1, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS, self.sigma8) for D1 in D1_arr])
+
+        if verbose:
+            print("Currently setting up n_eff")
+        D1_sigmam_2 = D1_arr * np.array([sigmam_(r, 2, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS, self.sigma8) for r in r_sigma_arr])
+        d1 = -2.0 * D1_sigmam_2**2
+        n_eff_arr = -3.0 + 2.0 * D1_sigmam_2**2
+        if verbose:
+            print("Currenty setting up ncur")
+        ncur_arr = (
+            d1 * d1
+            + 4.0 * np.array([sigmam_(r, 3, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS, self.sigma8) for r in r_sigma_arr]) * D1_arr**2
+        )
+
+        if verbose:
+            print("Currently setting up f_k(z)")
+        fk_arr = np.array([self.calc_fk(z) for z in zarr])
+
+        self.D1 = interp1d(zarr, D1_arr)
+        self.r_sigma = interp1d(zarr, r_sigma_arr)
+        self.n_eff = interp1d(zarr, n_eff_arr)
+        self.ncur = interp1d(zarr, ncur_arr)
+        self.fk = interp1d(zarr, fk_arr)
+
+        if verbose:
+            print("Done with precomputations")
+
+
+    
+    def bispec(self, k1, k2, k3, z):
+
+        D1_ = self.D1(z)
+        r_sigma_ = self.r_sigma(z)
+        n_eff_ = self.n_eff(z)
+
+        if z > 10.0:
+            return bispec_tree_(k1, k2, k3, D1_, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS)
+
+        else:
+            return bispec_(k1, k2, k3, z, D1_, r_sigma_, n_eff_, self.sigma8, self.nS, self.h, self.OmC, self.OmM, self.OmB, self.OmL, self.w, self.norm_P)
+        
+
+    
+    def calc_fk(self, z):
+        return integrate.quad(lambda a: self.Einv(a), 0, z)[0]*c_over_H0
+
+    
+    def Einv(self, z):
+
+        return 1 / (
+            np.sqrt(self.OmM * pow(1 + z, 3) 
+                    + self.OmL * pow(1 + z, 3 
+                                     * (1.0 + self.w)))
+        )
