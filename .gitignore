@@ -1,3 +1,4 @@
 .conda/
 threepoint_py/__pycache__/
 threepoint_py.egg-info/
+build/
