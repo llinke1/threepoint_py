@@ -11,3 +11,4 @@ Currently the code can only calculate the matter bispectrum and the (2D)-lensing
 
 Contributors:
 Laila Linke (laila.linke@uibk.ac.at)
+Pierre Burger
