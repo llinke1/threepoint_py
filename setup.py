@@ -2,16 +2,17 @@ from setuptools import setup
 
 setup(
     name='threepoint_py',
-    version='0.0.1',
+    version='0.1.1',
     description=' Code for modelling 3pt statistics',
     url='',
     author='Laila Linke',
     author_email='laila.linke@uibk.ac.at',
     packages=['threepoint_py'],
     install_requires=['numpy',
-                      'scipy'],
+                      'scipy',
+                      'numba'],
     classifiers=[
-        'Development Status :: 2 - PreAlpha',
+        'Development Status :: 3 - Alpha',
         'Environment :: GPU :: NVIDIA CUDA :: 12 :: 12.1'
         'Intended Audience :: Science/Research',
         'License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)',  
