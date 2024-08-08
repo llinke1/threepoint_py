@@ -1,11 +1,9 @@
 import numpy as np
 from scipy.interpolate import interp1d
 import scipy.integrate as integrate
-import numba
-import numba as nb
-from numba import njit, types
-from numba.typed import Dict
-import math
+
+from numba import njit
+
 
 
 c_over_H0=2997.92
@@ -354,7 +352,7 @@ def calc_r_sigma_(D1, h, OmC, OmM, OmB, norm_P, nS, sigma8, eps=1e-4):
 
 
 
-class cosmology:
+class cosmology_numba:
     def __init__(
         self,
         h=0.7,
