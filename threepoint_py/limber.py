@@ -34,6 +34,8 @@ class limber:
 
         for i in range(self.Ntomo):
             nz=nzs[i+1]
+            norm=np.sum(nz)*dz
+            nz/=norm
             g_array=np.zeros(n_redshift_bins)
             for j in range(n_redshift_bins):
                 f_K_diff = f_K_array[j:] - f_K_array[j]
