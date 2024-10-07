@@ -311,6 +311,53 @@ class cosmology:
 
         return self.F2_tree(k1, k2, k3) + dn * q
 
+    def powerspec(self, k, z):
+        """Non-linear powerspectrum (revised halofit, Takahashi+ 2012)
+
+        Args:
+            k (_type_): _description_
+            z (_type_): _description_
+        """
+        D1_ = self.D1(z)
+        r_sigma_ = self.r_sigma(z)
+        n_eff_ = self.n_eff(z)
+        nsqr=n_eff_*n_eff_
+        ncur_=self.ncur(z)
+
+        om_m= self.om_m_of_z(z)
+        om_v = self.om_v_of_z(z)
+
+        f1a = pow(om_m, (-0.0732))
+        f2a = pow(om_m, (-0.1423))
+        f3a = pow(om_m, (0.0725))
+        f1b = pow(om_m, (-0.0307))
+        f2b = pow(om_m, (-0.0585))
+        f3b = pow(om_m, (0.0743))
+        frac = om_v / (1. - om_m)
+        f1 = frac * f1b + (1 - frac) * f1a
+        f2 = frac * f2b + (1 - frac) * f2a
+        f3 = frac * f3b + (1 - frac) * f3a
+        a = 1.5222 + 2.8553 * n_eff_ + 2.3706 * nsqr + 0.9903 * n_eff_ * nsqr + 0.2250 * nsqr * nsqr - 0.6038 * ncur_ + 0.1749 * om_v * (1.0 + self.w)
+        a = pow(10.0, a)
+        b = pow(10.0, -0.5642 + 0.5864 * n_eff_ + 0.5716 * nsqr - 1.5474 * ncur_ + 0.2279 * om_v * (1.0 + self.w))
+        c = pow(10.0, 0.3698 + 2.0404 * n_eff_ + 0.8161 * nsqr + 0.5869 * ncur_)
+        gam = 0.1971 - 0.0843 * n_eff_ + 0.8460 * ncur_
+        alpha = np.abs(6.0835 + 1.3373 * n_eff_ - 0.1959 * nsqr - 5.5274 * ncur_)
+        beta = 2.0379 - 0.7354 * n_eff_ + 0.3157 * nsqr + 1.2490 * n_eff_ * nsqr + 0.3980 * nsqr * nsqr - 0.1682 * ncur_
+        xnu = pow(10.0, 5.2105 + 3.6902 * n_eff_)
+
+        plin = self.linear_pk(k) * D1_ * D1_ * k * k * k / (2 * np.pi**2)
+        
+        y = k * r_sigma_
+        ysqr = y * y
+        ph = a * pow(y, f1 * 3) / (1 + b * pow(y, f2) + pow(f3 * c * y, 3 - gam))
+        ph = ph / (1 + xnu / ysqr)
+        pq = plin * pow(1 + plin, beta) / (1 + plin * alpha) * np.exp(-y / 4.0 - ysqr / 8.0)
+
+        delta_nl = pq + ph
+
+        return 2 * np.pi**2 * delta_nl / k**3
+
     def bispec(self, k1, k2, k3, z):
 
         D1_ = self.D1(z)
@@ -413,3 +460,13 @@ class cosmology:
                     + self.OmL * pow(1 + z, 3 
                                      * (1.0 + self.w)))
         )
+
+
+    def om_m_of_z(self, z):
+        
+        aa = 1. / (1 + z)
+        return self.OmM / (self.OmM + aa * (aa * aa * self.OmL + (1. - self.OmM - self.OmL)))
+
+    def om_v_of_z(self, z):
+        aa = 1. / (1 + z)
+        return self.OmL * aa * aa * aa / (self.OmM + aa * (aa * aa * self.OmL + (1. - self.OmM - self.OmL)))
