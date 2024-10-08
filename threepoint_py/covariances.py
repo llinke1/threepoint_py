@@ -1,17 +1,25 @@
 import numpy as np
 
 class covs_3D_matter:
-    def __init__(self, cosmo, V):
+    def __init__(self, cosmo, V, halomodel=None):
         self.cosmo=cosmo
         self.V=V
+        if halomodel!=None:
+            self.halomodel=halomodel
 
+
+    def _Vp(self, k, delK):
+        return 4*np.pi**2*k**2*delK
+
+    def _Vb(self, k1, k2, k3, delK1, delK2, delK3):
+        return 8*np.pi**2*k1*k2*k3*delK1*delK2*delK3
 
     def cov_powerspec_PP_single(self, k1, k2, delK, z=0):
         if k1!=k2:
             return 0
         else:
             P=self.cosmo.powerspec(k1, z)
-            Vp=4*np.pi**2*k1**2*delK
+            Vp=self._Vp(k1, delK)
 
             return 2*(2*np.pi)**3*P**2/Vp/self.V
         
@@ -23,7 +31,7 @@ class covs_3D_matter:
         P2=self.cosmo.powerspec(k2, z)
         P3=self.cosmo.powerspec(k3, z)
 
-        Vb=8*np.pi**2*k1*k2*k3*delK1*delK2*delK3
+        Vb=self._Vb(k1, k2, k3, delK1, delK2, delK3)
 
         if (k1==k4) & (k2==k5) & (k3==k6):
             tmp+=1
