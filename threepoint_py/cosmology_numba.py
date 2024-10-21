@@ -183,23 +183,15 @@ def bispec_tree_(k1, k2, k3, D1, h, OmC, OmM, OmB, norm_P, nS):
 
 @njit(fastmath=True)
 def lgr_func_(j, la, y, OmM, OmL, w):
-    if j == 0:
-        return y[1][0]
-    elif j == 1:
-        a = np.exp(la)
-        g = (
-            -0.5
-            * (
-                5.0 * OmM
-                + (5.0 - 3 * w) * OmL * np.power(a, -3.0 * w)
-            )
-            * y[1]
-        )
-        -1.5 * (1.0 - w) * OmL * np.power(a, -3.0 * w) * y[0]
-        g = g / (OmM + OmL * np.power(a, -3.0 * w))
-        return g[0]
+    if(j==0): return y[1]
+      
+    a=np.exp(la)
+    g=-0.5*(5.*OmM+(5.-3*w)*OmL*pow(a,-3.*w))*y[1]-1.5*(1.-w)*OmL*pow(a,-3.*w)*y[0]
+    g=g/(OmM+OmL*pow(a,-3.*w))
+    if(j==1): return g
     else:
         raise ValueError("lgr_func: j not a valid value.")
+
 
 @njit(fastmath=True)
 def lgr_(z, OmM, OmL, w, eps=1e-4):
@@ -207,41 +199,50 @@ def lgr_(z, OmM, OmL, w, eps=1e-4):
 
     Args:
         z (_type_): _description_
-        eps (_type_, optional): _description_. Defaults to 1e-10.
+        eps (_type_, optional): _description_. Defaults to 1e-4.
 
     Returns:
         _type_: _description_
     """
-    a = 1.0 / (1.0 + z)
-    a0 = 1.0 / 1100.0
+    k1=np.zeros(2)
+    k2=np.zeros(2)
+    k3=np.zeros(2)
+    k4=np.zeros(2)
+    y=np.zeros(2)
+    y2=np.zeros(2)
+    y3=np.zeros(2)
+    y4=np.zeros(2)
 
-    yp = -1.0
-    n = 10
 
-    while True:
-        n *= 2
-        h = (np.log(a) - np.log(a0)) / n
+    a=1./(1.+z)
+    a0=1./1100.
 
-        x = np.log(a0)
-        y = np.array([1.0, 0.0]).reshape(2, 1)
+    yp=-1.
+    n=10
 
+    while(True):
+        n*=2
+        h=(np.log(a)-np.log(a0))/n
+
+        x=np.log(a0)
+        y[0]=1.
+        y[1]=0.
         for i in range(n):
-            k1 = np.array([h * lgr_func_(j, x, y, OmM, OmL, w) for j in range(2)]).reshape(2,1)
-            y2 = y + 0.5 * k1
-            k2 = np.array([h * lgr_func_(j, x + 0.5 * h, y2, OmM, OmL, w) for j in range(2)]).reshape(2,1)
-            y3 = y + 0.5 * k2
-            k3 = np.array([h * lgr_func_(j, x + 0.5 * h, y3, OmM, OmL, w) for j in range(2)]).reshape(2,1)
-            y4 = y + k3
-            k4 = np.array([h * lgr_func_(j, x + h, y4, OmM, OmL, w) for j in range(2)]).reshape(2,1)
+            for j in range(2):
+                k1[j]=h*lgr_func_(j,x,y, OmM, OmL, w)
+                y2[j]=y[j]+0.5*k1[j]
+                k2[j]=h*lgr_func_(j,x+0.5*h,y2, OmM, OmL, w)
+                y3[j]=y[j]+0.5*k2[j]
+                k3[j]=h*lgr_func_(j,x+0.5*h,y3, OmM, OmL, w)
+                y4[j]=y[j]+k3[j]
+                k4[j]=h*lgr_func_(j,x+h,y4, OmM, OmL, w)
+                y[j]+=(k1[j]+k4[j])/6.+(k2[j]+k3[j])/3.
+            x+=h
 
-            y += (k1 + k4) / 6.0 + (k2 + k3) / 3.0
-            x += h
-            
-        if(abs(y[0][0] / yp - 1.0) < 0.1 * eps):
-            break
-        yp = y[0][0]
+        if(np.abs(y[0]/yp-1.)<0.1*1e-4): break
+        yp=y[0]
 
-    return a * y[0]
+    return a*y[0]
 
 @njit(fastmath=True)
 def window_(x, i):
@@ -390,7 +391,8 @@ class cosmology_numba:
         zarr = np.linspace(zmin, zmax, zbins)
         if verbose:
             print("Currently setting up D1")
-        D1_arr = np.array([lgr_(z, self.OmM, self.OmL, self.w) for z in zarr] / lgr_(0.0, self.OmM, self.OmL, self.w)).flatten()
+        D1_arr = np.array([lgr_(z, self.OmM, self.OmL, self.w) for z in zarr] )/ lgr_(0.0, self.OmM, self.OmL, self.w)#).flatten()
+        D1_arr = D1_arr.reshape(-1,)
         if verbose:
             print("Currently setting up r_sigma")
         r_sigma_arr = np.array([calc_r_sigma_(D1, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS, self.sigma8) for D1 in D1_arr])

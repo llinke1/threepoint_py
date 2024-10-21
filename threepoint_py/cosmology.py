@@ -96,21 +96,12 @@ class cosmology:
             print("Done with precomputations")
 
     def lgr_func(self, j, la, y):
-        if j == 0:
-            return y[1]
-        elif j == 1:
-            a = np.exp(la)
-            g = (
-                -0.5
-                * (
-                    5.0 * self.OmM
-                    + (5.0 - 3 * self.w) * self.OmL * np.power(a, -3.0 * self.w)
-                )
-                * y[1]
-            )
-            -1.5 * (1.0 - self.w) * self.OmL * np.power(a, -3.0 * self.w) * y[0]
-            g = g / (self.OmM + self.OmL * np.power(a, -3.0 * self.w))
-            return g
+        if(j==0): return y[1]
+      
+        a=np.exp(la)
+        g=-0.5*(5.*self.OmM+(5.-3*self.w)*self.OmL*pow(a,-3.*self.w))*y[1]-1.5*(1.-self.w)*self.OmL*pow(a,-3.*self.w)*y[0]
+        g=g/(self.OmM+self.OmL*pow(a,-3.*self.w))
+        if(j==1): return g
         else:
             raise ValueError("lgr_func: j not a valid value.")
 
@@ -124,36 +115,46 @@ class cosmology:
         Returns:
             _type_: _description_
         """
-        a = 1.0 / (1.0 + z)
-        a0 = 1.0 / 1100.0
+        k1=np.zeros(2)
+        k2=np.zeros(2)
+        k3=np.zeros(2)
+        k4=np.zeros(2)
+        y=np.zeros(2)
+        y2=np.zeros(2)
+        y3=np.zeros(2)
+        y4=np.zeros(2)
 
-        yp = -1.0
-        n = 10
 
-        while True:
-            n *= 2
-            h = (np.log(a) - np.log(a0)) / n
+        a=1./(1.+z)
+        a0=1./1100.
 
-            x = np.log(a0)
-            y = np.array([1.0, 0.0]).reshape(2, 1)
+        yp=-1.
+        n=10
 
+        while(True):
+            n*=2
+            h=(np.log(a)-np.log(a0))/n
+
+            x=np.log(a0)
+            y[0]=1.
+            y[1]=0.
             for i in range(n):
-                k1 = np.array([h * self.lgr_func(j, x, y) for j in range(2)])
-                y2 = y + 0.5 * k1
-                k2 = np.array([h * self.lgr_func(j, x + 0.5 * h, y2) for j in range(2)])
-                y3 = y + 0.5 * k2
-                k3 = np.array([h * self.lgr_func(j, x + 0.5 * h, y3) for j in range(2)])
-                y4 = y + k3
-                k4 = np.array([h * self.lgr_func(j, x + h, y4) for j in range(2)])
+                for j in range(2):
+                    k1[j]=h*self.lgr_func(j,x,y)
+                    y2[j]=y[j]+0.5*k1[j]
+                    k2[j]=h*self.lgr_func(j,x+0.5*h,y2)
+                    y3[j]=y[j]+0.5*k2[j]
+                    k3[j]=h*self.lgr_func(j,x+0.5*h,y3)
+                    y4[j]=y[j]+k3[j]
+                    k4[j]=h*self.lgr_func(j,x+h,y4)
+                    y[j]+=(k1[j]+k4[j])/6.+(k2[j]+k3[j])/3.
+                x+=h
 
-                y += (k1 + k4) / 6.0 + (k2 + k3) / 3.0
-                x += h
+            if(np.abs(y[0]/yp-1.)<0.1*1e-4): break
+            yp=y[0]
 
-            if np.abs(y[0] / yp - 1.0) < 0.1 * eps:
-                break
-            yp = y[0]
+        return a*y[0]
 
-        return a * y[0]
 
     def linear_pk(self, k):
         # Eisenstein & Hu linear P(k) (no wiggles)
