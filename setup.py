@@ -2,7 +2,7 @@ from setuptools import setup
 
 setup(
     name='threepoint_py',
-    version='0.1.1',
+    version='0.2.0',
     description=' Code for modelling 3pt statistics',
     url='',
     author='Laila Linke',
