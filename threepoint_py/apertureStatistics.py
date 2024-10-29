@@ -3,6 +3,7 @@ from scipy.interpolate import RegularGridInterpolator
 from scipy import integrate
 
 from numba import njit
+from .constants import *
 
 @njit
 def custom_interpolate(ell1_values, ell2_values, phi_values, bkappa_grid, ell1, ell2, phi):
@@ -62,6 +63,12 @@ class apertureStatistics:
         self.limber = limber
         self.Ntomos = self.limber.Ntomo
 
+        if limber.AIA==None:
+            print("No AIA specified, computing for only cosmic shear")
+            self.calculateIA=False
+        else:
+            print(f"Using A_IA={limber.AIA} and eta={limber.eta}")
+            self.calculateIA=True
         print("Starting precomputation of bispectra")
         
         self.precompute_bkappa_allTomos()
@@ -92,7 +99,10 @@ class apertureStatistics:
             for j, ell2 in enumerate(ell2_values):
                 for k, phi in enumerate(phi_values):
                     ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
-                    bkappa_grid[i, j, k] = self.limber.bkappa(ell1, ell2, ell3, tomo1, tomo2, tomo3)
+                    if self.calculateIA:
+                        bkappa_grid[i, j, k] = self.limber.bispectrum_projected(ell1, ell2, ell3, tomo1, tomo2, tomo3)
+                    else:
+                        bkappa_grid[i, j, k] = self.limber.bkappa(ell1, ell2, ell3, tomo1, tomo2, tomo3)
 
         # Create an interpolator
         return bkappa_grid
@@ -117,7 +127,7 @@ class apertureStatistics:
             return self.integrand_Map3(ell1, ell2, phi, theta1, theta2, theta3, tomo1, tomo2, tomo3)
         
         # Integration options
-        opts = {'epsrel': 1e-4, 'limit': 15}
+        opts = {'epsrel': epsrel, 'limit': 15}
 
         # Perform the integration
         result, error = integrate.nquad(integrand_wrapper, [ell1_limits, ell2_limits, phi_limits], opts=opts)
