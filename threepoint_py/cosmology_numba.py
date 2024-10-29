@@ -4,6 +4,7 @@ import scipy.integrate as integrate
 
 from numba import njit
 
+from .constants import *
 
 
 c_over_H0=2997.92
@@ -449,3 +450,8 @@ class cosmology_numba:
                     + self.OmL * pow(1 + z, 3 
                                      * (1.0 + self.w)))
         )
+
+    def om_m_of_z(self, z):
+        
+        aa = 1. / (1 + z)
+        return self.OmM / (self.OmM + aa * (aa * aa * self.OmL + (1. - self.OmM - self.OmL)))
