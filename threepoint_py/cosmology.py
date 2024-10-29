@@ -2,7 +2,7 @@ import numpy as np
 from scipy.interpolate import interp1d
 import scipy.integrate as integrate
 
-from constants import *
+from .constants import *
 
 def scalefactor_from_redshift(z:float) -> float:
     return 1./(1.+z)
