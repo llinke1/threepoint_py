@@ -30,6 +30,7 @@ class cosmology:
         zmin=0,
         zmax=3,
         zbins=256,
+        baryon_params = None
     ):
 
         self.h = h
@@ -41,6 +42,8 @@ class cosmology:
         self.OmL = OmL
         self.OmM = OmB + OmC
         self.A_IA = A_IA
+        
+        self.baryon_params = baryon_params
 
         self.precomputations(zmin, zmax, zbins)
 

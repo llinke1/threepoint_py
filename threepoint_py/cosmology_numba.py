@@ -1,7 +1,7 @@
 import numpy as np
 from scipy.interpolate import interp1d
 import scipy.integrate as integrate
-
+from .cosmopower_NN import cosmopower_NN 
 from numba import njit
 
 from .constants import *
@@ -368,6 +368,8 @@ class cosmology_numba:
         zmin=0,
         zmax=3,
         zbins=256,
+        baryon_dict = None,
+        baryonify = False
     ):
 
         self.h = h
@@ -379,6 +381,15 @@ class cosmology_numba:
         self.OmL = OmL
         self.OmM = OmB + OmC
         self.A_IA = A_IA
+        self.baryon_dict = baryon_dict
+        
+        self.powerspectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['powerspectrum_emualtor_file'])
+        self.bispectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['bispectrum_emualtor_file'])
+
+        self.baryonify = baryonify
+        self.baryon_kmin = self.baryon_dict['kmin']
+        self.baryon_kmax = self.baryon_dict['kmax']
+
 
         self.precomputations(zmin, zmax, zbins)
 
@@ -424,18 +435,45 @@ class cosmology_numba:
             print("Done with precomputations")
 
 
+    def input_params(self, kvalues, z):
+    
+        params = {}
+        if(len(kvalues)==1):
+            params['k'] = [kvalues[0]]
+        else:
+            params['k1'] = [kvalues[0]]
+            params['k2'] = [kvalues[1]]
+            params['k3'] = [kvalues[2]]
+
+        params['M1_z0_cen'] = [self.baryon_dict['M1_z0_cen']]
+        params['M_c'] = [self.baryon_dict['M_c']]
+        params['beta'] = [self.baryon_dict['beta']]
+        params['eta'] = [self.baryon_dict['eta']]
+        params['theta_inn'] = [self.baryon_dict['theta_inn']]
+        params['expfactor'] = [1/(1+z)]
+        params['f_b'] = [self.OmB/self.OmM]
+        
+        return params
+
     
     def bispec(self, k1, k2, k3, z):
 
         D1_ = self.D1(z)
         r_sigma_ = self.r_sigma(z)
         n_eff_ = self.n_eff(z)
+        
+        bispec_ratio = 1
+        if(self.baryonify):
+            if((k1>self.baryon_kmin)&(k2>self.baryon_kmin)&(k2>self.baryon_kmin)&(k1<self.baryon_kmax)&(k2<self.baryon_kmax)&(k2<self.baryon_kmax)):
+                params = self.input_params(kvalues = np.array([k1, k2, k3]), z=z)
+                bispec_ratio = self.bispectra_ratio.rescaled_predictions_np(params).flatten()[0]
+    
 
         if z > 10.0:
-            return bispec_tree_(k1, k2, k3, D1_, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS)
+            return bispec_tree_(k1, k2, k3, D1_, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS) * bispec_ratio
 
         else:
-            return bispec_(k1, k2, k3, z, D1_, r_sigma_, n_eff_, self.sigma8, self.nS, self.h, self.OmC, self.OmM, self.OmB, self.OmL, self.w, self.norm_P)
+            return bispec_(k1, k2, k3, z, D1_, r_sigma_, n_eff_, self.sigma8, self.nS, self.h, self.OmC, self.OmM, self.OmB, self.OmL, self.w, self.norm_P) * bispec_ratio
         
 
     

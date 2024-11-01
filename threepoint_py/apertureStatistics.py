@@ -51,8 +51,7 @@ def integrand_Map3_helper(ell1, ell2, phi, theta1, theta2, theta3, bkappas, ell1
     ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
 
     # Interpolate bkappa
-
-
+    
     bk=custom_interpolate(ell1_values, ell2_values, phi_values, bkappas, ell1, ell2, phi)
 
     return ell1 * ell2 * bk * uHat(ell1 * theta1) * uHat(ell2 * theta2) * uHat(ell3 * theta3)
