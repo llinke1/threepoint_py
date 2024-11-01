@@ -383,12 +383,14 @@ class cosmology_numba:
         self.A_IA = A_IA
         self.baryon_dict = baryon_dict
         
-        self.powerspectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['powerspectrum_emualtor_file'])
-        self.bispectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['bispectrum_emualtor_file'])
-
+        if baryon_dict is not None:
+            self.powerspectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['powerspectrum_emualtor_file'])
+            self.bispectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['bispectrum_emualtor_file'])
+            self.baryon_kmin = self.baryon_dict['kmin']
+            self.baryon_kmax = self.baryon_dict['kmax']
+            
         self.baryonify = baryonify
-        self.baryon_kmin = self.baryon_dict['kmin']
-        self.baryon_kmax = self.baryon_dict['kmax']
+        
 
 
         self.precomputations(zmin, zmax, zbins)
