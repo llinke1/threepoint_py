@@ -472,10 +472,9 @@ class cosmology_numba:
         if(self.baryonify):
             if((k1>self.baryon_kmin)&(k2>self.baryon_kmin)&(k3>self.baryon_kmin)
                &(k1<self.baryon_kmax) &(k2<self.baryon_kmax)&(k3<self.baryon_kmax)
-               &(z<self.baryon_zmax) & (z>self.baryon_zmin)):
+               &(z<self.baryon_zmax) & (z>=self.baryon_zmin)):  
                 params = self.input_params(kvalues = np.array([k1, k2, k3]), z=z)
-                bispec_ratio = self.bispectra_ratio.rescaled_predictions_np(params).flatten()[0]
-    
+                bispec_ratio = self.bispectra_ratio.rescaled_predictions_np(params).flatten()[0] 
 
         if z > 10.0:
             return bispec_tree_(k1, k2, k3, D1_, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS) * bispec_ratio
