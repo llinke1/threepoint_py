@@ -404,8 +404,7 @@ class cosmology_numba:
 
         self.norm_P = 1  # initial setting, is overridden in next step
         self.norm_P = self.sigma8 / sigmam_(8.0, 0, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS, self.sigma8)
-        print(self.norm_P)
-
+        
         zarr = np.linspace(zmin, zmax, zbins)
         if verbose:
             print("Currently setting up D1")
