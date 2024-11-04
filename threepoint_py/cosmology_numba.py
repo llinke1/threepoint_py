@@ -419,7 +419,7 @@ class cosmology_numba:
                or(self.baryon_parameters[name]>self.baryon_dict['prior'][name][1])):
                 sys.exit(name+' out of range ['+str(self.baryon_dict['prior'][name][0])+','+str(self.baryon_dict['prior'][name][1])+']')
             
-        print('All baryon parameters inisde training range')
+        print('All baryon parameters inside training range')
         
     
     def precomputations(self, zmin, zmax, zbins, verbose=True):
@@ -491,19 +491,19 @@ class cosmology_numba:
         r_sigma_ = self.r_sigma(z)
         n_eff_ = self.n_eff(z)
         
-        bispec_ratio = 1
+        bispec_baryon_correction = 1
         if(self.baryonify):
             if((k1>self.baryon_kmin)&(k2>self.baryon_kmin)&(k3>self.baryon_kmin)
                &(k1<self.baryon_kmax) &(k2<self.baryon_kmax)&(k3<self.baryon_kmax)
                &(z<self.baryon_zmax) & (z>=self.baryon_zmin)):  
                 params = self.input_params(kvalues = np.array([k1, k2, k3]), z=z)
-                bispec_ratio = self.bispectra_ratio.rescaled_predictions_np(params).flatten()[0] 
+                bispec_baryon_correction = self.bispectra_ratio.rescaled_predictions_np(params).flatten()[0] 
 
         if z > 10.0:
-            return bispec_tree_(k1, k2, k3, D1_, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS) * bispec_ratio
+            return bispec_tree_(k1, k2, k3, D1_, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS) * bispec_baryon_correction
 
         else:
-            return bispec_(k1, k2, k3, z, D1_, r_sigma_, n_eff_, self.sigma8, self.nS, self.h, self.OmC, self.OmM, self.OmB, self.OmL, self.w, self.norm_P) * bispec_ratio
+            return bispec_(k1, k2, k3, z, D1_, r_sigma_, n_eff_, self.sigma8, self.nS, self.h, self.OmC, self.OmM, self.OmB, self.OmL, self.w, self.norm_P) * bispec_baryon_correction
         
 
     
