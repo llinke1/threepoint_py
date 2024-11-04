@@ -1,7 +1,7 @@
 import numpy as np
-from scipy.interpolate import RegularGridInterpolator
-from scipy import integrate
+from scipy.interpolate import RegularGridInterpolator, interp1d
 
+from scipy import integrate
 from numba import njit
 from .constants import *
 
@@ -57,6 +57,16 @@ def integrand_Map3_helper(ell1, ell2, phi, theta1, theta2, theta3, bkappas, ell1
     return ell1 * ell2 * bk * uHat(ell1 * theta1) * uHat(ell2 * theta2) * uHat(ell3 * theta3)
 
 
+@njit
+def integrand_Map2_helper(ell, theta, pkappas):
+
+    # Interpolate bkappa
+    pk = pkappas(ell)    
+
+    return ell **2 * pk * uHat(ell * theta) **2
+
+
+
 class apertureStatistics:
     def __init__(self, limber) -> None:
         self.limber = limber
@@ -73,6 +83,11 @@ class apertureStatistics:
         self.precompute_bkappa_allTomos()
 
         print("Finished precomputation of bispectra")
+
+        print("Starting precomputation of Powerspectrum")
+
+        self.precompute_pkappa_allTomos()
+        print("Finished precomputing powerspectrum")
 
     def precompute_bkappa_allTomos(self, ell1_range=[1, 20000], ell2_range=[1, 20000], phi_range=[0, 2*np.pi]):
         self.bkappas={}
@@ -103,6 +118,8 @@ class apertureStatistics:
 
         # Create an interpolator
         return bkappa_grid
+    
+
 
 
     def integrand_Map3(self, ell1, ell2, phi, theta1, theta2, theta3, tomo1, tomo2, tomo3):
@@ -131,5 +148,55 @@ class apertureStatistics:
 
         # Prefactor
         prefactor = 1. / 8 / np.pi**3
+
+        return result * prefactor
+    
+    def precompute_pkappa_allTomos(self, ell_range=[1, 20000]):
+        self.pkappas={}
+
+        self.ell_values = np.logspace(np.log10(ell_range[0]), np.log10(ell_range[1]), 20)  # Logarithmically spaced
+        
+        for tomo1 in range(self.Ntomos):
+            for tomo2 in range(tomo1, self.Ntomos):
+                combi=f"{tomo1}-{tomo2}"
+
+                self.pkappas[combi]=self.precompute_pkappa(self.ell_values, tomo1, tomo2)
+
+    
+
+    def precompute_pkappa(self, ell_values, tomo1, tomo2):
+
+        # Compute bkappa values on the grid
+        pkappa_grid = self.limber.powerspectrum_projected(ell_values, tomo1, tomo2)
+
+
+        # Create an interpolator
+        return interp1d(ell_values, pkappa_grid, kind='linear', bounds_error=False, fill_value="extrapolate")
+
+
+    def integrand_Map2(self, ell, theta, tomo1, tomo2):
+        combi=f"{tomo1}-{tomo2}"
+
+        return integrand_Map2_helper(ell, theta, self.pkappas[combi], 
+                                     self.ell_values)
+
+
+    def Map2(self, theta, tomo1=0, tomo2=0):
+        # Define the integration limits
+        lMax = 10. / theta
+        ell_limits = [1, lMax]
+        
+        # Wrapper function to pass the additional parameters
+        def integrand_wrapper(ell):
+            return self.integrand_Map2(ell, theta, tomo1, tomo2)
+        
+        # Integration options
+        opts = {'epsrel': epsrel, 'limit': 15}
+
+        # Perform the integration
+        result, error = integrate.nquad(integrand_wrapper, [ell_limits], opts=opts)
+
+        # Prefactor
+        prefactor = 1. / 4 / np.pi**2
 
         return result * prefactor
