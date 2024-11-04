@@ -3,6 +3,9 @@ from scipy.interpolate import interp1d
 import scipy.integrate as integrate
 from .cosmopower_NN import cosmopower_NN 
 from numba import njit
+import sys
+import baccoemu
+
 
 from .constants import *
 
@@ -369,6 +372,7 @@ class cosmology_numba:
         zmax=3,
         zbins=256,
         baryon_dict = None,
+        baryon_parameters = None,
         baryonify = False
     ):
 
@@ -379,17 +383,28 @@ class cosmology_numba:
         self.nS = nS
         self.w = w
         self.OmL = OmL
-        self.OmM = OmB + OmC
+        self.OmM = OmB + OmC 
+        self.f_b = self.OmB/self.OmM 
         self.A_IA = A_IA
         self.baryon_dict = baryon_dict
+        self.baryon_parameters = baryon_parameters
         
+
         if baryon_dict is not None:
-            self.powerspectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['powerspectrum_emulator_file'])
-            self.bispectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['bispectrum_emulator_file'])
-            self.baryon_kmin = self.baryon_dict['kmin']
-            self.baryon_kmax = self.baryon_dict['kmax']
-            self.baryon_zmin = self.baryon_dict['zmin']
-            self.baryon_zmax = self.baryon_dict['zmax']
+            if(self.baryon_dict['files']['powerspectrum_emulator_file']=='baccoemu'):
+                self.powerspectra_baryonification = baccoemu.Matter_powerspectrum()
+                ## can be called with: k, S = emulator.get_baryonic_boost(k=k, **params) 
+                ## see https://baccoemu.readthedocs.io/en/latest/#tutorial-baryon-corrected-power-spectrum-emulator
+            else:
+                self.powerspectra_baryonification = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['powerspectrum_emulator_file'])
+            
+            self.bispectra_baryonification = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['bispectrum_emulator_file'])
+            self.baryon_kmin = self.baryon_dict['prior']['k'][0]
+            self.baryon_kmax = self.baryon_dict['prior']['k'][1]
+            self.baryon_zmin = 1/self.baryon_dict['prior']['expfactor'][1]-1
+            self.baryon_zmax = 1/self.baryon_dict['prior']['expfactor'][0]-1
+            
+            self.check_prior()
             
         self.baryonify = baryonify
         
@@ -399,6 +414,21 @@ class cosmology_numba:
 
         self.precomputations(zmin, zmax, zbins)
 
+
+    def check_prior(self):
+        
+    
+        if((self.f_b<self.baryon_dict['prior']['f_b'][0])
+           or(self.f_b>self.baryon_dict['prior']['f_b'][1])):
+            sys.exit(f'f_b out of range ['+str(self.baryon_dict['prior']['expfactor'][0])+','+str(self.baryon_dict['prior']['expfactor'][1])+']')
+        
+        for name in self.baryon_parameters.keys():
+            if((self.baryon_parameters[name]<self.baryon_dict['prior'][name][0])
+               or(self.baryon_parameters[name]>self.baryon_dict['prior'][name][1])):
+                sys.exit(name+' out of range ['+str(self.baryon_dict['prior'][name][0])+','+str(self.baryon_dict['prior'][name][1])+']')
+            
+        print('All baryon parameters inside training range')
+        
     
     def precomputations(self, zmin, zmax, zbins, verbose=True):
 
@@ -440,6 +470,8 @@ class cosmology_numba:
             print("Done with precomputations")
 
 
+
+
     def input_params(self, kvalues, z):
     
         params = {}
@@ -450,13 +482,13 @@ class cosmology_numba:
             params['k2'] = [kvalues[1]]
             params['k3'] = [kvalues[2]]
 
-        params['M1_z0_cen'] = [self.baryon_dict['M1_z0_cen']]
-        params['M_c'] = [self.baryon_dict['M_c']]
-        params['beta'] = [self.baryon_dict['beta']]
-        params['eta'] = [self.baryon_dict['eta']]
-        params['theta_inn'] = [self.baryon_dict['theta_inn']]
+        params['M1_z0_cen'] = [self.baryon_parameters['M1_z0_cen']]
+        params['M_c'] = [self.baryon_parameters['M_c']]
+        params['beta'] = [self.baryon_parameters['beta']]
+        params['eta'] = [self.baryon_parameters['eta']]
+        params['theta_inn'] = [self.baryon_parameters['theta_inn']]
         params['expfactor'] = [1/(1+z)]
-        params['f_b'] = [self.OmB/self.OmM]
+        params['f_b'] = [self.f_b]
         
         return params
 
@@ -467,19 +499,19 @@ class cosmology_numba:
         r_sigma_ = self.r_sigma(z)
         n_eff_ = self.n_eff(z)
         
-        bispec_ratio = 1
+        bispec_baryon_correction = 1
         if(self.baryonify):
             if((k1>self.baryon_kmin)&(k2>self.baryon_kmin)&(k3>self.baryon_kmin)
                &(k1<self.baryon_kmax) &(k2<self.baryon_kmax)&(k3<self.baryon_kmax)
                &(z<self.baryon_zmax) & (z>=self.baryon_zmin)):  
                 params = self.input_params(kvalues = np.array([k1, k2, k3]), z=z)
-                bispec_ratio = self.bispectra_ratio.rescaled_predictions_np(params).flatten()[0] 
+                bispec_baryon_correction = self.bispectra_baryonification.rescaled_predictions_np(params).flatten()[0] 
 
         if z > 10.0:
-            return bispec_tree_(k1, k2, k3, D1_, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS) * bispec_ratio
+            return bispec_tree_(k1, k2, k3, D1_, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS) * bispec_baryon_correction
 
         else:
-            return bispec_(k1, k2, k3, z, D1_, r_sigma_, n_eff_, self.sigma8, self.nS, self.h, self.OmC, self.OmM, self.OmB, self.OmL, self.w, self.norm_P) * bispec_ratio
+            return bispec_(k1, k2, k3, z, D1_, r_sigma_, n_eff_, self.sigma8, self.nS, self.h, self.OmC, self.OmM, self.OmB, self.OmL, self.w, self.norm_P) * bispec_baryon_correction
         
 
     
