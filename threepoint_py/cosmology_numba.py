@@ -384,13 +384,17 @@ class cosmology_numba:
         self.baryon_dict = baryon_dict
         
         if baryon_dict is not None:
-            self.powerspectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['powerspectrum_emualtor_file'])
-            self.bispectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['bispectrum_emualtor_file'])
+            self.powerspectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['powerspectrum_emulator_file'])
+            self.bispectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['bispectrum_emulator_file'])
             self.baryon_kmin = self.baryon_dict['kmin']
             self.baryon_kmax = self.baryon_dict['kmax']
+            self.baryon_zmin = self.baryon_dict['zmin']
+            self.baryon_zmax = self.baryon_dict['zmax']
             
         self.baryonify = baryonify
         
+        if baryonify & (baryon_dict==None):
+            raise ValueError("Cannot do baryonification, because baryon_dict was not given!")
 
 
         self.precomputations(zmin, zmax, zbins)
@@ -466,7 +470,9 @@ class cosmology_numba:
         
         bispec_ratio = 1
         if(self.baryonify):
-            if((k1>self.baryon_kmin)&(k2>self.baryon_kmin)&(k2>self.baryon_kmin)&(k1<self.baryon_kmax)&(k2<self.baryon_kmax)&(k2<self.baryon_kmax)):
+            if((k1>self.baryon_kmin)&(k2>self.baryon_kmin)&(k3>self.baryon_kmin)
+               &(k1<self.baryon_kmax) &(k2<self.baryon_kmax)&(k3<self.baryon_kmax)
+               &(z<self.baryon_zmax) & (z>self.baryon_zmin)):
                 params = self.input_params(kvalues = np.array([k1, k2, k3]), z=z)
                 bispec_ratio = self.bispectra_ratio.rescaled_predictions_np(params).flatten()[0]
     
