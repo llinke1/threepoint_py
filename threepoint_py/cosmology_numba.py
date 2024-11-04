@@ -9,6 +9,9 @@ import baccoemu
 
 from .constants import *
 
+import baccoemu
+import warnings
+
 
 c_over_H0=2997.92
 
@@ -372,8 +375,9 @@ class cosmology_numba:
         zmax=3,
         zbins=256,
         baryon_dict = None,
-        baryon_parameters = None,
-        baryonify = False
+        baryonify = False,
+        powerspec = 'bacco',
+        powerspec_baryonification = 'None' # Options: 'bacco', 'fromFile', 'None'
     ):
 
         self.h = h
@@ -387,16 +391,11 @@ class cosmology_numba:
         self.f_b = self.OmB/self.OmM 
         self.A_IA = A_IA
         self.baryon_dict = baryon_dict
-        self.baryon_parameters = baryon_parameters
+        self.powerspec_model=powerspec
+        self.powerspec_baryonification=powerspec_baryonification
         
-
         if baryon_dict is not None:
-            if(self.baryon_dict['files']['powerspectrum_emulator_file']=='baccoemu'):
-                self.powerspectra_baryonification = baccoemu.Matter_powerspectrum()
-                ## can be called with: k, S = emulator.get_baryonic_boost(k=k, **params) 
-                ## see https://baccoemu.readthedocs.io/en/latest/#tutorial-baryon-corrected-power-spectrum-emulator
-            else:
-                self.powerspectra_baryonification = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['powerspectrum_emulator_file'])
+            self.powerspectra_baryonification = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['powerspectrum_emulator_file'])
             
             self.bispectra_baryonification = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['bispectrum_emulator_file'])
             self.baryon_kmin = self.baryon_dict['prior']['k'][0]
@@ -429,6 +428,80 @@ class cosmology_numba:
             
         print('All baryon parameters inside training range')
         
+        if self.powerspec_model == None:
+            warnings.warn("No powerspectrum model is set.")
+        elif self.powerspec_model == 'bacco':
+            self.emulator=baccoemu.Matter_powerspectrum()
+
+        else:
+            raise ValueError(f"{self.powerspec_model} not allowed as option for powerspectrum")
+
+  
+
+
+    def powerspec(self, k, z):
+        a=1/(z+1)
+
+        pk=np.zeros_like(k)
+
+        if self.powerspec_model=='bacco':
+            params_bacco={
+                        'omega_cold'    : self.OmM,
+                        'sigma8_cold'   : self.sigma8,
+                        'omega_baryon'  : self.OmB,
+                        'ns'            : self.nS,
+                        'hubble'        : self.h,
+                        'neutrino_mass' :  0.0,
+                        'w0'            : self.w,
+                        'wa'            :  0.0,
+                        'expfactor'     :  a
+                }
+            
+            # Check that k is within emulator range
+            mask = k<4.9
+            if k[mask].size!=0:
+                _, pk[mask] = self.emulator.get_nonlinear_pk(k=np.array(k[mask]), baryonic_boost=False, **params_bacco)
+            else:
+                warnings.warn("You are requesting the Bacco power spectrum at ks where the emulator is not defined. I am setting the value to zero.")
+        else:
+            raise ValueError("Powerspectrum model is not set!")
+        
+
+        powerspec_ratio=1
+
+        if self.powerspec_baryonification=='bacco':
+            if not hasattr(self, 'baryonParams'):
+                raise ValueError("If you want to use the bacco baryonification you need to give the bacco baryon parameters! Use cosmo.baryonParams=baryonParams for this!")
+            
+            params_bacco={
+                        'omega_cold'    : self.OmM,
+                        'sigma8_cold'   : self.sigma8,
+                        'omega_baryon'  : self.OmB,
+                        'ns'            : self.nS,
+                        'hubble'        : self.h,
+                        'neutrino_mass' :  0.0,
+                        'w0'            : self.w,
+                        'wa'            :  0.0,
+                        'expfactor'     :  a,
+                        'theta_out'     : self.baryonParams['theta_out'],
+                        'beta'          : self.baryonParams['beta'],
+                        'theta_inn'     : self.baryonParams['theta_inn'],
+                        'M_c'           : self.baryonParams['M_c'],
+                        'M_inn'         : self.baryonParams['M_inn'],
+                        'M1_z0_cen'     : self.baryonParams['M1_z0_cen'],
+                        'eta'           : self.baryonParams['eta']
+                }
+            
+            _, powerspec_ratio = self.emulator.get_baryonic_boost(k=k, **params_bacco)
+        elif self.powerspec_baryonification=='None':
+           pass
+        else:
+            raise ValueError(f"{self.powerspec_baryonification} not implemented as baryonification for powerspectrum")
+
+        return pk*powerspec_ratio
+        
+
+
     
     def precomputations(self, zmin, zmax, zbins, verbose=True):
 

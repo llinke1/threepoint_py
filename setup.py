@@ -2,7 +2,7 @@ from setuptools import setup
 
 setup(
     name='threepoint_py',
-    version='0.3.0',
+    version='0.4.0',
     description=' Code for modelling 3pt statistics',
     url='',
     author='Laila Linke',
@@ -13,7 +13,8 @@ setup(
                       'numba',
                       'tensorflow',
                       'tqdm',
-                      'tf_keras'],
+                      'tf_keras',
+                      'baccoemu'],
     classifiers=[
         'Development Status :: 3 - Alpha',
         'Environment :: GPU :: NVIDIA CUDA :: 12 :: 12.1'
