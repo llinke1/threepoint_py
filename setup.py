@@ -12,7 +12,8 @@ setup(
                       'scipy',
                       'numba',
                       'tensorflow',
-                      'tqdm'],
+                      'tqdm',
+                      'tf_keras'],
     classifiers=[
         'Development Status :: 3 - Alpha',
         'Environment :: GPU :: NVIDIA CUDA :: 12 :: 12.1'
