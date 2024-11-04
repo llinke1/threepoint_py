@@ -98,10 +98,8 @@ class apertureStatistics:
             for j, ell2 in enumerate(ell2_values):
                 for k, phi in enumerate(phi_values):
                     ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
-                    if self.calculateIA:
-                        bkappa_grid[i, j, k] = self.limber.bispectrum_projected_fast(ell1, ell2, ell3, tomo1, tomo2, tomo3)
-                    else:
-                        bkappa_grid[i, j, k] = self.limber.bkappa(ell1, ell2, ell3, tomo1, tomo2, tomo3)
+                    bkappa_grid[i, j, k] = self.limber.bispectrum_projected(ell1, ell2, ell3, tomo1, tomo2, tomo3)
+
 
         # Create an interpolator
         return bkappa_grid
