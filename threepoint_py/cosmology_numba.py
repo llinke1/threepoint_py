@@ -4,6 +4,8 @@ import scipy.integrate as integrate
 from .cosmopower_NN import cosmopower_NN 
 from numba import njit
 import sys
+import baccoemu
+
 
 from .constants import *
 
@@ -389,8 +391,14 @@ class cosmology_numba:
         
 
         if baryon_dict is not None:
-            self.powerspectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['powerspectrum_emulator_file'])
-            self.bispectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['bispectrum_emulator_file'])
+            if(self.baryon_dict['files']['powerspectrum_emulator_file']=='baccoemu'):
+                self.powerspectra_baryonification = baccoemu.Matter_powerspectrum()
+                ## can be called with: k, S = emulator.get_baryonic_boost(k=k, **params) 
+                ## see https://baccoemu.readthedocs.io/en/latest/#tutorial-baryon-corrected-power-spectrum-emulator
+            else:
+                self.powerspectra_baryonification = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['powerspectrum_emulator_file'])
+            
+            self.bispectra_baryonification = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['bispectrum_emulator_file'])
             self.baryon_kmin = self.baryon_dict['prior']['k'][0]
             self.baryon_kmax = self.baryon_dict['prior']['k'][1]
             self.baryon_zmin = 1/self.baryon_dict['prior']['expfactor'][1]-1
@@ -497,7 +505,7 @@ class cosmology_numba:
                &(k1<self.baryon_kmax) &(k2<self.baryon_kmax)&(k3<self.baryon_kmax)
                &(z<self.baryon_zmax) & (z>=self.baryon_zmin)):  
                 params = self.input_params(kvalues = np.array([k1, k2, k3]), z=z)
-                bispec_baryon_correction = self.bispectra_ratio.rescaled_predictions_np(params).flatten()[0] 
+                bispec_baryon_correction = self.bispectra_baryonification.rescaled_predictions_np(params).flatten()[0] 
 
         if z > 10.0:
             return bispec_tree_(k1, k2, k3, D1_, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS) * bispec_baryon_correction
