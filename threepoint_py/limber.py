@@ -198,8 +198,10 @@ class limber:
 
         return pre1*pre2*pre3/f_K/dchi_dz**2*bispec
     
-
-
+    
+    
+    
+    
 
     def bkappa(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         return integrate.quad(self.integrand_bkappa, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
@@ -212,6 +214,7 @@ class limber:
 
     def biii(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         return integrate.quad(self.integrand_biii, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
+
 
 
     def bispectrum_projected(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
@@ -232,3 +235,153 @@ class limber:
         else:
             pass
         return result
+    
+    
+    
+    
+    
+    def prefactor_bkappa(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        if z<1e-7:
+            return 0
+        
+        if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
+            return 0
+        
+        if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
+            raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
+        
+        g1=self.gs[tomo1](z)
+        g2=self.gs[tomo2](z)
+        g3=self.gs[tomo3](z)
+        f_K=self.cosmo.fk(z)
+        dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
+
+        pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
+        pre2= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g2
+        pre3= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g3
+
+
+        return pre1*pre2*pre3/f_K*dchi_dz
+    
+
+    def prefactor_bggi(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        if self.AIA==None:
+            raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
+        
+        if z<1e-7:
+            return 0
+        
+        if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
+            return 0
+        
+        if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
+            raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
+
+        g1=self.gs[tomo1](z)
+        g2=self.gs[tomo2](z)
+        p3=self.ps[tomo3](z)
+        f_K=self.cosmo.fk(z)
+        
+        
+        pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
+        pre2= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g2
+        pre3=p3/f_K
+
+        D=self.cosmo.D1(z)
+        rho=self.cosmo.om_m_of_z(z)*rho_critical
+        fIA=-self.AIA*C1*rho/D
+
+        return pre1*pre2*pre3/f_K*fIA
+
+            
+
+    def prefactor_bgii(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        if self.AIA==None:
+            raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
+        
+        if z<1e-7:
+            return 0
+        
+        if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
+            return 0
+        
+        if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
+            raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
+
+        g1=self.gs[tomo1](z)
+        p2=self.ps[tomo2](z)
+        p3=self.ps[tomo3](z)
+        f_K=self.cosmo.fk(z)
+        dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
+
+        pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
+        pre2= p2/f_K
+        pre3= p3/f_K
+
+        D=self.cosmo.D1(z)
+        rho=self.cosmo.om_m_of_z(z)*rho_critical
+        fIA=-self.AIA*C1*rho/D
+
+        return pre1*pre2*pre3/f_K/dchi_dz*fIA*fIA
+    
+
+    def prefactor_biii(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        if self.AIA==None:
+            raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
+        
+        if z<1e-7:
+            return 0
+        
+        if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
+            return 0
+        
+        if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
+            raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
+
+        p1=self.ps[tomo1](z)
+        p2=self.ps[tomo2](z)
+        p3=self.ps[tomo3](z)
+        f_K=self.cosmo.fk(z)
+        dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
+
+        
+        pre1= p1/f_K
+        pre2= p2/f_K
+        pre3= p3/f_K
+
+        D=self.cosmo.D1(z)
+        rho=self.cosmo.om_m_of_z(z)*rho_critical
+        fIA=-self.AIA*C1*rho/D
+
+        return pre1*pre2*pre3/f_K/dchi_dz**2*fIA*fIA*fIA
+    
+    
+    
+    def integrand_projected(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        
+        prefactor = self.prefactor_bkappa(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+        
+        if self.AIA==None:
+            warnings.warn("IA model is not set, so no IA is assumed right now")
+        elif self.AIA!=0:
+            prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+            prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo3, tomo1, tomo2)
+            prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo2, tomo3, tomo1)
+
+            prefactor+=self.prefactor_bgii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+            prefactor+=self.prefactor_bgii(z, ell1, ell2, ell3, tomo3, tomo1, tomo2)
+            prefactor+=self.prefactor_bgii(z, ell1, ell2, ell3, tomo2, tomo3, tomo1)
+
+            prefactor+=self.prefactor_biii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+        else:
+            pass
+        
+        f_K=self.cosmo.fk(z)
+        result = prefactor*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
+        return result
+        
+
+    def bispectrum_projected_fast(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        return integrate.quad(self.integrand_projected, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
+        
+        
