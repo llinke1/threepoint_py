@@ -10,7 +10,9 @@ setup(
     packages=['threepoint_py'],
     install_requires=['numpy',
                       'scipy',
-                      'numba'],
+                      'numba',
+                      'tensorflow',
+                      'tqdm'],
     classifiers=[
         'Development Status :: 3 - Alpha',
         'Environment :: GPU :: NVIDIA CUDA :: 12 :: 12.1'
