@@ -1,6 +1,8 @@
 import numpy as np
 from scipy.interpolate import interp1d
 import scipy.integrate as integrate
+from .cosmopower_NN import cosmopower_NN 
+
 
 from .constants import *
 
@@ -30,6 +32,8 @@ class cosmology:
         zmin=0,
         zmax=3,
         zbins=256,
+        baryon_dict = None,
+        baryonify = False
     ):
 
         self.h = h
@@ -41,6 +45,23 @@ class cosmology:
         self.OmL = OmL
         self.OmM = OmB + OmC
         self.A_IA = A_IA
+        
+        self.baryon_dict = baryon_dict
+
+        if baryon_dict is not None:
+            self.powerspectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['powerspectrum_emulator_file'])
+            self.bispectra_ratio = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['bispectrum_emulator_file'])
+            self.baryon_kmin = self.baryon_dict['kmin']
+            self.baryon_kmax = self.baryon_dict['kmax']
+            self.baryon_zmin = self.baryon_dict['zmin']
+            self.baryon_zmax = self.baryon_dict['zmax']
+            
+        self.baryonify = baryonify
+        
+        if baryonify & (baryon_dict==None):
+            raise ValueError("Cannot do baryonification, because baryon_dict was not given!")
+
+
 
         self.precomputations(zmin, zmax, zbins)
 
@@ -377,8 +398,18 @@ class cosmology:
         r_sigma_ = self.r_sigma(z)
         n_eff_ = self.n_eff(z)
 
+        bispec_ratio = 1
+        if(self.baryonify):
+            if((k1>self.baryon_kmin)&(k2>self.baryon_kmin)&(k3>self.baryon_kmin)
+               &(k1<self.baryon_kmax) &(k2<self.baryon_kmax)&(k3<self.baryon_kmax)
+               &(z<self.baryon_zmax) & (z>=self.baryon_zmin)):  
+                params = self.input_params(kvalues = np.array([k1, k2, k3]), z=z)
+                bispec_ratio = self.bispectra_ratio.rescaled_predictions_np(params).flatten()[0] 
+
+
+
         if z > 10.0:
-            return self.bispec_tree(k1, k2, k3, D1_)
+            return self.bispec_tree(k1, k2, k3, D1_)*bispec_ratio
 
         q = np.array(
             [0, k1 * r_sigma_, k2 * r_sigma_, k3 * r_sigma_]
@@ -461,7 +492,7 @@ class cosmology:
         for i in range(1, 4):
             BS3h *= 1.0 / (1.0 + en * q[i])
 
-        return BS1h + BS3h
+        return (BS1h + BS3h)*bispec_ratio
 
     def calc_fk(self, z):
         return integrate.quad(lambda a: self.Einv(a), 0, z)[0]*c_over_H0

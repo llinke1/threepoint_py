@@ -74,6 +74,69 @@ class limber:
 
 
     def integrand_bkappa(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+
+        prefactor=self.prefactor_bkappa(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+
+        f_K=self.cosmo.fk(z)
+
+        bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
+
+        return prefactor*bispec
+    
+
+    def integrand_bggi(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        prefactor=self.prefactor_bggi(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+
+        f_K=self.cosmo.fk(z)
+
+        bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
+
+        return prefactor*bispec
+
+            
+
+    def integrand_bgii(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        prefactor=self.prefactor_bgii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+
+        f_K=self.cosmo.fk(z)
+
+        bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
+
+        return prefactor*bispec
+
+    
+
+    def integrand_biii(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        prefactor=self.prefactor_biii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+
+        f_K=self.cosmo.fk(z)
+
+        bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
+
+        return prefactor*bispec
+
+    
+    
+    
+    
+
+    def bkappa(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        return integrate.quad(self.integrand_bkappa, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
+
+    def bggi(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        return integrate.quad(self.integrand_bggi, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
+
+    def bgii(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        return integrate.quad(self.integrand_bgii, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
+
+    def biii(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        return integrate.quad(self.integrand_biii, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
+
+
+  
+    
+        
+    def prefactor_bkappa(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         if z<1e-7:
             return 0
         
@@ -93,12 +156,11 @@ class limber:
         pre2= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g2
         pre3= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g3
 
-        bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
 
-        return pre1*pre2*pre3/f_K*dchi_dz*bispec
+        return pre1*pre2*pre3/f_K*dchi_dz
     
 
-    def integrand_bggi(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+    def prefactor_bggi(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         if self.AIA==None:
             raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
         
@@ -125,13 +187,11 @@ class limber:
         rho=self.cosmo.om_m_of_z(z)*rho_critical
         fIA=-self.AIA*C1*rho/D
 
-        bispec=fIA*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
-
-        return pre1*pre2*pre3/f_K*bispec
+        return pre1*pre2*pre3/f_K*fIA
 
             
 
-    def integrand_bgii(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+    def prefactor_bgii(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         if self.AIA==None:
             raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
         
@@ -150,7 +210,6 @@ class limber:
         f_K=self.cosmo.fk(z)
         dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
 
-        
         pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
         pre2= p2/f_K
         pre3= p3/f_K
@@ -159,13 +218,10 @@ class limber:
         rho=self.cosmo.om_m_of_z(z)*rho_critical
         fIA=-self.AIA*C1*rho/D
 
-
-        bispec=fIA*fIA*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
-
-        return pre1*pre2*pre3/f_K/dchi_dz*bispec
+        return pre1*pre2*pre3/f_K/dchi_dz*fIA*fIA
     
 
-    def integrand_biii(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+    def prefactor_biii(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         if self.AIA==None:
             raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
         
@@ -193,42 +249,35 @@ class limber:
         rho=self.cosmo.om_m_of_z(z)*rho_critical
         fIA=-self.AIA*C1*rho/D
 
-
-        bispec=fIA*fIA*fIA*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
-
-        return pre1*pre2*pre3/f_K/dchi_dz**2*bispec
+        return pre1*pre2*pre3/f_K/dchi_dz**2*fIA*fIA*fIA
     
-
-
-
-    def bkappa(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
-        return integrate.quad(self.integrand_bkappa, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
-
-    def bggi(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
-        return integrate.quad(self.integrand_bggi, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
-
-    def bgii(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
-        return integrate.quad(self.integrand_bgii, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
-
-    def biii(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
-        return integrate.quad(self.integrand_biii, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
-
-
-    def bispectrum_projected(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
-        result=self.bkappa(ell1, ell2, ell3, tomo1, tomo2, tomo3)
+    
+    
+    def integrand_projected(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        
+        prefactor = self.prefactor_bkappa(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
         
         if self.AIA==None:
             warnings.warn("IA model is not set, so no IA is assumed right now")
         elif self.AIA!=0:
-            result+=self.bggi(ell1, ell2, ell3, tomo1, tomo2, tomo3)
-            result+=self.bggi(ell1, ell2, ell3, tomo3, tomo1, tomo2)
-            result+=self.bggi(ell1, ell2, ell3, tomo2, tomo3, tomo1)
+            prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+            prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo3, tomo1, tomo2)
+            prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo2, tomo3, tomo1)
 
-            result+=self.bgii(ell1, ell2, ell3, tomo1, tomo2, tomo3)
-            result+=self.bgii(ell1, ell2, ell3, tomo3, tomo1, tomo2)
-            result+=self.bgii(ell1, ell2, ell3, tomo2, tomo3, tomo1)
+            prefactor+=self.prefactor_bgii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+            prefactor+=self.prefactor_bgii(z, ell1, ell2, ell3, tomo3, tomo1, tomo2)
+            prefactor+=self.prefactor_bgii(z, ell1, ell2, ell3, tomo2, tomo3, tomo1)
 
-            result+=self.biii(ell1, ell2, ell3, tomo1, tomo2, tomo3)
+            prefactor+=self.prefactor_biii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
         else:
             pass
+        
+        f_K=self.cosmo.fk(z)
+        result = prefactor*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
         return result
+        
+
+    def bispectrum_projected(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        return integrate.quad(self.integrand_projected, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
+        
+        
