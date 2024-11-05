@@ -725,72 +725,8 @@ class cosmology_numba:
         print('All baryon parameters inside training range')
         
         
-
-
-    def input_baryon_params(self, kvalues, z):
-        """
-        Prepares input parameters for baryonification based on k-values and redshift.
-
-        Parameters:
-            kvalues (list): List of k-values (wavenumbers). [h/MPc]
-            z (float): Redshift value.
-
-        Returns:
-            dict: Dictionary containing baryon parameters for the specified k-values and z.
-        """
-        params = {}
-        if(len(kvalues)==1):
-            params['k'] = [kvalues[0]]
-        else:
-            params['k1'] = [kvalues[0]]
-            params['k2'] = [kvalues[1]]
-            params['k3'] = [kvalues[2]]
-
-        params['M1_z0_cen'] = [self.baryon_parameters['M1_z0_cen']]
-        params['M_c'] = [self.baryon_parameters['M_c']]
-        params['beta'] = [self.baryon_parameters['beta']]
-        params['eta'] = [self.baryon_parameters['eta']]
-        params['theta_inn'] = [self.baryon_parameters['theta_inn']]
-        params['expfactor'] = [1/(1+z)]
-        params['f_b'] = [self.f_b]
         
-        return params
-  
-
-    #### IS THIS FUNCTION REALLY NEEDED?
-    def input_baryon_params_singlek(self, kvalues, z):
-        """
-        Prepares input parameters for baryonification based on a single k-value and redshift.
-
-        Parameters:
-            kvalues (list): List of k-values (wavenumbers). [h/Mpc]
-            z (float): Redshift value.
-
-        Returns:
-            dict: Dictionary containing baryon parameters for the specified single k-value and z.
-        """
-        params = {}
-        if(len(kvalues)==1):
-            params['k'] = [kvalues[0]]
-        else:
-            params['k1'] = [kvalues[0]]
-            params['k2'] = [kvalues[1]]
-            params['k3'] = [kvalues[2]]
-
-        params['M1_z0_cen'] = [self.baryon_parameters.get('M1_z0_cen', 11)]
-        params['M_c'] = [self.baryon_parameters.get('M_c', 12)]
-        params['M_inn'] = [self.baryon_parameters.get('M_inn', 11)]
-        params['beta'] = [self.baryon_parameters.get('beta', 0.0)]
-        params['eta'] = [self.baryon_parameters.get('eta', 0.0)]
-        params['theta_inn'] = [self.baryon_parameters.get('theta_inn', -1.0)]
-        params['theta_out'] = [self.baryon_parameters.get('theta_out', 0.2)]
-        params['expfactor'] = [1/(1+z)]
-        params['f_b'] = [self.f_b]
-        
-        return params
-    
-    
-    def input_baryon_params_multiplek(self, kvalues, z):
+    def input_baryon_params(self, kvalues, z, type):
         """
         Prepares input parameters for baryonification based on a kvalues and redshift.
 
@@ -801,28 +737,49 @@ class cosmology_numba:
         Returns:
             dict: Dictionary containing baryon parameters for the specified kvalues and z.
         """
-    
+        
         params = {}
-        if(len(kvalues.shape)==1):
-            params['k'] = kvalues
-        else:
-            params['k1'] = kvalues[:,0]
-            params['k2'] = kvalues[:,1]
-            params['k3'] = kvalues[:,2]
 
-        params['M1_z0_cen'] = np.ones_like(params['k'])*self.baryon_parameters.get('M1_z0_cen', 11)
-        params['M_c'] = np.ones_like(params['k'])*self.baryon_parameters.get('M_c', 12)
-        params['M_inn'] = np.ones_like(params['k'])*self.baryon_parameters.get('M_inn', 11)
-        params['beta'] = np.ones_like(params['k'])*self.baryon_parameters.get('beta', 0.0)
-        params['eta'] = np.ones_like(params['k'])*self.baryon_parameters.get('eta', 0.0)
-        params['theta_inn'] = np.ones_like(params['k'])*self.baryon_parameters.get('theta_inn', -1.0)
-        params['theta_out'] = np.ones_like(params['k'])*self.baryon_parameters.get('theta_out', 0.2)
-        params['expfactor'] = np.ones_like(params['k'])* 1/(1+z)
-        params['f_b'] = np.ones_like(params['k'])*self.f_b
+        if(type=='powerspec'):
+            if isinstance(kvalues, (int, float)):
+                ones = np.ones(1)
+                params['k'] = ones*kvalues
+            elif(kvalues.ndim==1):
+                ones = np.ones(len(kvalues))
+                params['k'] = kvalues
+            else:
+                raise ValueError('dimension of kvalues is large than 1 but type is powerspec')
+        elif(type=='bispec'):
+            if(kvalues.ndim==1):
+                ones = np.ones(1)
+                params['k1'] = ones*kvalues[0]
+                params['k2'] = ones*kvalues[1]
+                params['k3'] = ones*kvalues[2]
+                
+            elif(kvalues.ndim==2):
+                ones = np.ones_like(kvalues[:,0])
+                params['k1'] = kvalues[0]
+                params['k2'] = kvalues[1]
+                params['k3'] = kvalues[2]
+            else:
+                raise ValueError('dimension of kvalues is neither 1 or 2.') 
+        else:
+            raise ValueError('type is wrong, it must be either powerspec or bispec')   
+        
+        params['M1_z0_cen'] = ones*self.baryon_parameters.get('M1_z0_cen', 11)
+        params['M_c'] = ones*self.baryon_parameters.get('M_c', 12)
+        params['M_inn'] = ones*self.baryon_parameters.get('M_inn', 11)
+        params['beta'] = ones*self.baryon_parameters.get('beta', 0.0)
+        params['eta'] = ones*self.baryon_parameters.get('eta', 0.0)
+        params['theta_inn'] = ones*self.baryon_parameters.get('theta_inn', -1.0)
+        params['theta_out'] = ones*self.baryon_parameters.get('theta_out', 0.2)
+        params['expfactor'] = ones* 1/(1+z)
+        params['f_b'] = ones*self.f_b
         
         return params
 
 
+    
     def powerspec(self, k, z):
         """
         Computes the power spectrum for given wavenumbers `k` and redshift `z`, 
@@ -961,7 +918,7 @@ class cosmology_numba:
             elif self.powerspec_baryonification_type=='user':
                 if((z<self.baryon_zmax) & (z>=self.baryon_zmin)):
                     mask = (k<self.baryon_kmax)&(k>self.baryon_kmin)  
-                    params = self.input_baryon_params_multiplek(kvalues = k[mask], z=z)
+                    params = self.input_baryon_params(kvalues = k[mask], z=z, type='powerspec')
                     powerspec_baryon_correction[mask] = self.powerspectra_baryonification.rescaled_predictions_np(params).flatten() 
 
             elif self.powerspec_baryonification_type=='None':
@@ -1066,7 +1023,7 @@ class cosmology_numba:
             if((k1>self.baryon_kmin)&(k2>self.baryon_kmin)&(k3>self.baryon_kmin)
                &(k1<self.baryon_kmax) &(k2<self.baryon_kmax)&(k3<self.baryon_kmax)
                &(z<self.baryon_zmax) & (z>=self.baryon_zmin)):  
-                params = self.input_baryon_params(kvalues = np.array([k1, k2, k3]), z=z)
+                params = self.input_baryon_params(kvalues = np.array([k1, k2, k3]), z=z, type='bispec')
                 bispec_baryon_correction = self.bispectra_baryonification.rescaled_predictions_np(params).flatten()[0] 
             else:
                 warnings.warn("You are requesting baryonification at ks or zs outside of the emulator range. The baryon correction is set to unity here.")

@@ -473,7 +473,7 @@ class apertureStatistics:
         return integrand_Map2_helper(ell, theta, self.pkappas[combi], self.ell_values)
 
 
-    def integrand_Map2(self, ell, theta, tomo1, tomo2):
+    def Map2(self, theta, tomo1, tomo2):
         """
         Calculates the integrand for the second-order aperture mass (Map2) statistic.
 
@@ -510,3 +510,4 @@ class apertureStatistics:
         prefactor = 1. / 4 / np.pi**2
 
         return result * prefactor
+    
