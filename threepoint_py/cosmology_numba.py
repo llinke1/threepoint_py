@@ -569,7 +569,7 @@ class cosmology_numba:
             elif(self.powerspec_type=='linear'):
                 pass
             else:
-                raise ValueError("powerspec_type is not defined, use non_linear")
+                raise ValueError(f"powerspec_type {self.powerspec_type} is not defined, use 'non_linear' or 'linear'")
                 
         else:
             raise ValueError("Powerspectrum model is not set!")
