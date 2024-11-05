@@ -40,6 +40,22 @@ def custom_interpolate(ell1_values, ell2_values, phi_values, bkappa_grid, ell1, 
     
     return (f1 * (x2 - ell1) + f2 * (ell1 - x1)) / (x2 - x1)
 
+
+@njit
+def custom_interpolate_1d(x_values, y_values, x):
+    # Find the interval in x_values that contains x
+    i = np.searchsorted(x_values, x) - 1
+
+    # Handle boundaries: make sure i is within the valid range
+    i = max(min(i, len(x_values) - 2), 0)
+    
+    # Get the x-values and y-values at the interval boundaries
+    x1, x2 = x_values[i], x_values[i+1]
+    y1, y2 = y_values[i], y_values[i+1]
+
+    # Linear interpolation formula
+    return y1 + (y2 - y1) * (x - x1) / (x2 - x1)
+
 @njit
 def uHat(eta):
     tmp = 0.5 * eta**2
@@ -58,17 +74,17 @@ def integrand_Map3_helper(ell1, ell2, phi, theta1, theta2, theta3, bkappas, ell1
 
 
 @njit
-def integrand_Map2_helper(ell, theta, pkappas):
+def integrand_Map2_helper(ell, theta, pkappas, ell_values):
 
     # Interpolate bkappa
-    pk = pkappas(ell)    
+    pk = custom_interpolate_1d(ell_values, pkappas, ell)    
 
     return ell **2 * pk * uHat(ell * theta) **2
 
 
 
 class apertureStatistics:
-    def __init__(self, limber) -> None:
+    def __init__(self, limber, precomputeBispectra=True, precomputePowerspectra=True) -> None:
         self.limber = limber
         self.Ntomos = self.limber.Ntomo
 
@@ -78,16 +94,19 @@ class apertureStatistics:
         else:
             print(f"Using A_IA={limber.AIA} and eta={limber.eta}")
             self.calculateIA=True
-        print("Starting precomputation of bispectra")
         
-        self.precompute_bkappa_allTomos()
+        if precomputeBispectra:
+            print("Starting precomputation of bispectra")
+            
+            self.precompute_bkappa_allTomos()
 
-        print("Finished precomputation of bispectra")
+            print("Finished precomputation of bispectra")
 
-        print("Starting precomputation of Powerspectrum")
+        if precomputePowerspectra:
+            print("Starting precomputation of Powerspectrum")
 
-        self.precompute_pkappa_allTomos()
-        print("Finished precomputing powerspectrum")
+            self.precompute_pkappa_allTomos()
+            print("Finished precomputing powerspectrum")
 
     def precompute_bkappa_allTomos(self, ell1_range=[1, 20000], ell2_range=[1, 20000], phi_range=[0, 2*np.pi]):
         self.bkappas={}
@@ -169,16 +188,13 @@ class apertureStatistics:
         # Compute bkappa values on the grid
         pkappa_grid = self.limber.powerspectrum_projected(ell_values, tomo1, tomo2)
 
-
-        # Create an interpolator
-        return interp1d(ell_values, pkappa_grid, kind='linear', bounds_error=False, fill_value="extrapolate")
+        return pkappa_grid
 
 
     def integrand_Map2(self, ell, theta, tomo1, tomo2):
         combi=f"{tomo1}-{tomo2}"
 
-        return integrand_Map2_helper(ell, theta, self.pkappas[combi], 
-                                     self.ell_values)
+        return integrand_Map2_helper(ell, theta, self.pkappas[combi], self.ell_values)
 
 
     def Map2(self, theta, tomo1=0, tomo2=0):
