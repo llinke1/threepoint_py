@@ -8,6 +8,32 @@ import warnings
 
 
 class limber:
+    """
+    A class for computing projections of  
+    bispectra and power spectra using the Limber approximation.
+
+    Attributes:
+    ----------
+    cosmo : object
+        Cosmology model with functions for calculating distance, growth factor, 
+        and matter power spectrum.
+    Ntomo : int
+        Number of tomographic bins.
+    gs : list of function
+        List of functions for each tomographic bin that return the lensing 
+        kernel g(z) at a given redshift.
+    ps : list of function
+        List of functions for each tomographic bin that return the redshift 
+        distribution p(z) normalized to integrate to 1.
+    zmax : float
+        Maximum redshift in the analysis.
+    zmin : float
+        Minimum redshift in the analysis.
+    AIA : float, optional
+        Amplitude of the intrinsic alignment model (default is None).
+    eta : float
+        Power-law index for intrinsic alignment evolution (default is 0.0).
+    """
     def __init__(
             self,
             cosmo,
@@ -15,6 +41,23 @@ class limber:
             AIA=None,
             eta=0.0
     ):
+        """
+        Initializes the Limber class with cosmological parameters, redshift 
+        distributions, and intrinsic alignment settings.
+
+        Parameters:
+        ----------
+        cosmo : object
+            An object with methods for calculating distance and growth 
+            functions in a given cosmology.
+        nzs : array
+            2D array containing redshift values and the redshift distributions 
+            for each tomographic bin.
+        AIA : float, optional
+            Amplitude of the intrinsic alignment model (default is None).
+        eta : float, optional
+            Power-law index for intrinsic alignment evolution (default is 0.0).
+        """
         self.cosmo=cosmo
 
         self.Ntomo=len(nzs)-1
@@ -30,7 +73,20 @@ class limber:
 
 
     def calculateGs(self, nzs):
-        
+        """
+        Computes the lensing efficiency functions for each tomographic bin.
+
+        Parameters:
+        ----------
+        nzs : array
+            2D array of redshift values and distributions for each tomographic 
+            bin.
+
+        Returns:
+        -------
+        gs : list of function
+            List of interpolating functions for g(z) in each tomographic bin.
+        """
         zs=nzs[0]
         n_redshift_bins=len(zs)
         dz=(zs[-1]-zs[0])/n_redshift_bins
@@ -59,7 +115,21 @@ class limber:
     
 
     def calculatePs(self, nzs):
+        """
+        Normalizes and interpolates the redshift distributions for each 
+        tomographic bin.
 
+        Parameters:
+        ----------
+        nzs : array
+            2D array of redshift values and distributions for each tomographic 
+            bin.
+
+        Returns:
+        -------
+        ps : list of function
+            List of interpolating functions for p(z) in each tomographic bin.
+        """
         zs=nzs[0]
         n_redshift_bins=len(zs)
         dz=(zs[-1]-zs[0])/n_redshift_bins
@@ -74,7 +144,23 @@ class limber:
 
 
     def integrand_bkappa(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        """
+        Calculates the integrand for the bispectrum of convergence, b_kappa.
 
+        Parameters:
+        ----------
+        z : float
+            Redshift at which the integrand is evaluated.
+        ell1, ell2, ell3 : float
+            Multipole moments for the three sides of the bispectrum triangle.
+        tomo1, tomo2, tomo3 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Value of the integrand for b_kappa at the given redshift.
+        """
         prefactor=self.prefactor_bkappa(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
 
         f_K=self.cosmo.fk(z)
@@ -85,6 +171,23 @@ class limber:
     
 
     def integrand_bggi(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        """
+        Calculates the integrand for the galaxy-galaxy-intrinsic bispectrum, 
+        b_ggi.
+        Parameters:
+        ----------
+        z : float
+            Redshift at which the integrand is evaluated.
+        ell1, ell2, ell3 : float
+            Multipole moments for the three sides of the bispectrum triangle.
+        tomo1, tomo2, tomo3 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Value of the integrand for b_ggi at the given redshift.
+        """
         prefactor=self.prefactor_bggi(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
 
         f_K=self.cosmo.fk(z)
@@ -96,6 +199,23 @@ class limber:
             
 
     def integrand_bgii(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        """
+        Calculates the integrand for the galaxy-intrinsic-intrinsic bispectrum, 
+        b_gii.
+        Parameters:
+        ----------
+        z : float
+            Redshift at which the integrand is evaluated.
+        ell1, ell2, ell3 : float
+            Multipole moments for the three sides of the bispectrum triangle.
+        tomo1, tomo2, tomo3 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Value of the integrand for b_gii at the given redshift.
+        """
         prefactor=self.prefactor_bgii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
 
         f_K=self.cosmo.fk(z)
@@ -107,6 +227,23 @@ class limber:
     
 
     def integrand_biii(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        """
+        Calculates the integrand for the intrinsic-intrinsic-intrinsic bispectrum, 
+        b_iii.
+        Parameters:
+        ----------
+        z : float
+            Redshift at which the integrand is evaluated.
+        ell1, ell2, ell3 : float
+            Multipole moments for the three sides of the bispectrum triangle.
+        tomo1, tomo2, tomo3 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Value of the integrand for b_iii at the given redshift.
+        """
         prefactor=self.prefactor_biii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
 
         f_K=self.cosmo.fk(z)
@@ -121,15 +258,83 @@ class limber:
     
 
     def bkappa(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        """
+        Integrates the convergence bispectrum b_kappa over redshift.
+
+        Parameters:
+        ----------
+        z : float
+            Redshift at which the integrand is evaluated.
+        ell1, ell2, ell3 : float
+            Multipole moments for the three sides of the bispectrum triangle.
+        tomo1, tomo2, tomo3 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Integrated b_kappa value.
+        """
         return integrate.quad(self.integrand_bkappa, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
 
     def bggi(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        """
+        Integrates the galaxy-galaxy-intrinsic bispectrum over redshift.
+
+        Parameters:
+        ----------
+        z : float
+            Redshift at which the integrand is evaluated.
+        ell1, ell2, ell3 : float
+            Multipole moments for the three sides of the bispectrum triangle.
+        tomo1, tomo2, tomo3 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Integrated b_kappa value.
+        """
         return integrate.quad(self.integrand_bggi, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
 
     def bgii(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        """
+        Integrates the galaxy-intrinsic-intrinsic bispectrum over redshift.
+
+        Parameters:
+        ----------
+        z : float
+            Redshift at which the integrand is evaluated.
+        ell1, ell2, ell3 : float
+            Multipole moments for the three sides of the bispectrum triangle.
+        tomo1, tomo2, tomo3 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Integrated b_kappa value.
+        """
         return integrate.quad(self.integrand_bgii, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
 
     def biii(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        """
+        Integrates the intrinsic-intrinsic-intrinsic bispectrum over redshift.
+
+        Parameters:
+        ----------
+        z : float
+            Redshift at which the integrand is evaluated.
+        ell1, ell2, ell3 : float
+            Multipole moments for the three sides of the bispectrum triangle.
+        tomo1, tomo2, tomo3 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Integrated b_kappa value.
+        """
         return integrate.quad(self.integrand_biii, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
 
 
@@ -254,7 +459,25 @@ class limber:
     
     
     def integrand_projected(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        """
+        Computes the integrand for the projected bispectrum with contributions 
+        from different bispectrum terms based on intrinsic alignments.    
         
+        Parameters:
+        ----------
+        z : float
+            Redshift at which the integrand is evaluated.
+        ell1, ell2, ell3 : float
+            Multipole moments for the three sides of the bispectrum triangle.
+        tomo1, tomo2, tomo3 : int
+            Indices of the tomographic bins.
+
+
+        Returns:
+        -------
+        float
+            integrand for full bispectrum
+        """
         prefactor = self.prefactor_bkappa(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
         
         if (self.AIA!=0) and (self.AIA!=None):
@@ -276,11 +499,45 @@ class limber:
         
 
     def bispectrum_projected(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        """
+        Integrates the projected bispectrum over redshift.
+        
+        Parameters:
+        ----------
+        z : float
+            Redshift at which the integrand is evaluated.
+        ell1, ell2, ell3 : float
+            Multipole moments for the three sides of the bispectrum triangle.
+        tomo1, tomo2, tomo3 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Projected bispectrum value.
+        """
         return integrate.quad(self.integrand_projected, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
         
         
 
     def prefactor_pgg(self, z, ell, tomo1, tomo2):
+        """
+        Calculates the prefactor for the galaxy-galaxy power spectrum integrand.
+
+        Parameters:
+        ----------
+        z : float
+            Redshift.
+        ell : float
+            Multipole moment.
+        tomo1, tomo2 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Prefactor for the galaxy-galaxy power spectrum.
+        """
         if z<1e-7:
             return 0
         
@@ -302,6 +559,23 @@ class limber:
 
 
     def prefactor_pgi(self, z, ell, tomo1, tomo2):
+        """
+        Calculates the prefactor for the galaxy-intrinsic power spectrum integrand.
+
+        Parameters:
+        ----------
+        z : float
+            Redshift.
+        ell : float
+            Multipole moment.
+        tomo1, tomo2 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Prefactor for the galaxy-intrinsic power spectrum.
+        """
         if self.AIA==None:
             raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
         
@@ -331,6 +605,23 @@ class limber:
 
 
     def prefactor_pii(self, z, ell, tomo1, tomo2):
+        """
+        Calculates the prefactor for the intrinsic-intrinsic power spectrum integrand.
+
+        Parameters:
+        ----------
+        z : float
+            Redshift.
+        ell : float
+            Multipole moment.
+        tomo1, tomo2 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Prefactor for the intrinsic-intrinsic power spectrum.
+        """
         if self.AIA==None:
             raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
         
@@ -360,7 +651,25 @@ class limber:
 
 
     def integrand_projected_powerspectrum(self, z, ell, tomo1, tomo2):
-        
+        """
+        Computes the integrand for the projected power spectrum with galaxy 
+        and intrinsic alignment terms.
+
+        Parameters:
+        ----------
+        z : float
+            Redshift.
+        ell : float
+            Multipole moment.
+        tomo1, tomo2 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            integrand for the total power spectrum.
+        """
+
         prefactor = self.prefactor_pgg(z, ell, tomo1, tomo2)
         
         if (self.AIA!=0) and (self.AIA!=None):
@@ -377,7 +686,23 @@ class limber:
     
 
     def powerspectrum_projected(self, ell, tomo1, tomo2):
+        """
+        Integrates the projected power spectrum over redshift
 
+        Parameters:
+        ----------
+        z : float
+            Redshift.
+        ell : float
+            Multipole moment.
+        tomo1, tomo2 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            total power spectrum.
+        """
         z_points=64
         previous_result = None
         epsrel=1e-2
