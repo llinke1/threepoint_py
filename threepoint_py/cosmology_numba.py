@@ -413,7 +413,7 @@ class cosmology_numba:
             self.powerspec_baryonification_type = baryon_dict['powerspec_baryonification_type']
             self.bispectra_baryonification = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['bispectrum_emulator_file'])
             
-            if(self.powerspec_baryonification=='user'):
+            if(self.powerspec_baryonification_type=='user'):
                 self.powerspectra_baryonification = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['powerspectrum_emulator_file'])
             
             self.baryon_kmin = self.baryon_dict['prior']['k'][0]
