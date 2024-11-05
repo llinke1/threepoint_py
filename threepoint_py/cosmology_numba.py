@@ -406,11 +406,11 @@ class cosmology_numba:
         
         self.baryon_dict = baryon_dict
         self.baryon_parameters = baryon_parameters
-        self.powerspec_baryonification = baryon_dict['powerspec_baryonification']
         
         
         
         if baryon_dict is not None:
+            self.powerspec_baryonification_type = baryon_dict['powerspec_baryonification_type']
             self.bispectra_baryonification = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['bispectrum_emulator_file'])
             
             if(self.powerspec_baryonification=='user'):
@@ -564,7 +564,7 @@ class cosmology_numba:
 
         powerspec_baryon_correction=np.ones_like(k)
         if(self.baryonify):
-            if self.powerspec_baryonification=='baccoemu_boost':
+            if self.powerspec_baryonification_type=='baccoemu_boost':
                 if not hasattr(self, 'baryon_parameters'):
                     raise ValueError("If you want to use the bacco baryonification you need to give the bacco baryon parameters! Use cosmo.baryonParams=baryonParams for this!")
                 
@@ -591,16 +591,16 @@ class cosmology_numba:
                     mask = (k<self.baryon_kmax)&(k>self.baryon_kmin)  
                     _, powerspec_baryon_correction[mask] = self.emulator.get_baryonic_boost(k=k[mask], **params_bacco)
                 
-            elif self.powerspec_baryonification=='user':
+            elif self.powerspec_baryonification_type=='user':
                 if((z<self.baryon_zmax) & (z>=self.baryon_zmin)):
                     mask = (k<self.baryon_kmax)&(k>self.baryon_kmin)  
                     params = self.input_baryon_params_multiplek(kvalues = k[mask], z=z)
                     powerspec_baryon_correction[mask] = self.powerspectra_baryonification.rescaled_predictions_np(params).flatten() 
 
-            elif self.powerspec_baryonification=='None':
+            elif self.powerspec_baryonification_type=='None':
                 pass
             else:
-                raise ValueError(f"{self.powerspec_baryonification} not implemented as baryonification for powerspectrum, use either user or Ps_nonlin_bary_bacco as powerspec_baryonification")
+                raise ValueError(f"{self.powerspec_baryonification_type} not implemented as baryonification for powerspectrum, use either user or Ps_nonlin_bary_bacco as powerspec_baryonification_type")
 
         return pk*powerspec_baryon_correction
         
