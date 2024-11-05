@@ -660,6 +660,8 @@ class cosmology_numba:
                &(z<self.baryon_zmax) & (z>=self.baryon_zmin)):  
                 params = self.input_baryon_params(kvalues = np.array([k1, k2, k3]), z=z)
                 bispec_baryon_correction = self.bispectra_baryonification.rescaled_predictions_np(params).flatten()[0] 
+            else:
+                warnings.warn("You are requesting baryonification at ks or zs outside of the emulator range. The baryon correction is set to unity here.")
 
         if z > 10.0:
             return bispec_tree_(k1, k2, k3, D1_, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS) * bispec_baryon_correction
