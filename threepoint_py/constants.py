@@ -16,4 +16,4 @@ G_cosmological = G*Sun_mass/(Mpc*1e3**2)       # Gravitational constant [(Msun/h
 rho_critical = 3.*H0**2/(8.*np.pi*G_cosmological) # Critical density [(Msun/h) (Mpc/h)^-3] ~2.775e11 (Msun/h)/(Mpc/h)^3
 
 
-epsrel=1e-4
+epsrel=1e-4 # Integration accuracy (relative error)

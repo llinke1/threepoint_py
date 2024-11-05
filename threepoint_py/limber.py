@@ -257,9 +257,7 @@ class limber:
         
         prefactor = self.prefactor_bkappa(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
         
-        if self.AIA==None:
-            warnings.warn("IA model is not set, so no IA is assumed right now")
-        elif self.AIA!=0:
+        if (self.AIA!=0) and (self.AIA!=None):
             prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
             prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo3, tomo1, tomo2)
             prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo2, tomo3, tomo1)
@@ -365,9 +363,7 @@ class limber:
         
         prefactor = self.prefactor_pgg(z, ell, tomo1, tomo2)
         
-        if self.AIA==None:
-            warnings.warn("IA model is not set, so no IA is assumed right now")
-        elif self.AIA!=0:
+        if (self.AIA!=0) and (self.AIA!=None):
             prefactor+=self.prefactor_pgi(z, ell, tomo1, tomo2)
             prefactor+=self.prefactor_pgi(z, ell, tomo2, tomo1)
             prefactor+=self.prefactor_pii(z, ell, tomo1, tomo2)
@@ -394,8 +390,10 @@ class limber:
             ])
             current_result = integrate.simpson(integrand_values, x=z_values, axis=0)
             
+            mask=(current_result!=0)
+
             # Check for convergence if we have a previous result
-            if previous_result is not None and np.all(np.abs(current_result - previous_result)/current_result < epsrel):
+            if previous_result is not None and np.all(np.abs(current_result[mask] - previous_result[mask])/current_result[mask] < epsrel):
                 break
             
             # Update and double the number of points for the next loop

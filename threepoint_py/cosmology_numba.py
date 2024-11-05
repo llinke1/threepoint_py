@@ -13,9 +13,54 @@ import warnings
 
 c_over_H0=2997.92
 
-
 @njit(fastmath=True)
 def bispec_(k1, k2, k3, z, D1_, r_sigma_, n_eff_, sigma8, nS, h, OmC, OmM, OmB, OmL, w, norm_P):
+        """
+        Calculate the bihalofit bispectrum for a given set of wavenumbers and cosmological parameters.
+
+        The bispectrum is computed as the sum of the one-halo and three-halo contributions.
+        The one-halo term is calculated using parameters derived from the input variables, 
+        while the three-halo term uses the F2 kernel for the bias and power spectrum.
+
+        Parameters:
+        ----------
+        k1, k2, k3 : float
+            Wavenumbers corresponding to the three different modes of the bispectrum. [h/Mpc]
+        z : float
+            Redshift at which the bispectrum is evaluated.
+        D1_ : float
+            Linear growth factor at the specified redshift.
+        r_sigma_ : float
+            Scale factor related to the nonlinear evolution of density perturbations.
+        n_eff_ : float
+            Effective spectral index of the density fluctuations.
+        sigma8 : float
+            Normalization of the density fluctuations on a scale of 8 h^-1 Mpc.
+        nS : float
+            Scalar spectral index.
+        h : float
+            Dimensionless Hubble parameter (H0/100 km/s/Mpc).
+        OmC, OmM, OmB, OmL : float
+            Density parameters for cold dark matter, total matter, baryonic matter, 
+            and dark energy, respectively.
+        w : float
+            Equation of state parameter for dark energy.
+        norm_P : float
+            Normalization factor for the power spectrum.
+
+        Returns:
+        -------
+        float
+            The computed bispectrum value at the specified wavenumbers and cosmological parameters.
+
+        Notes:
+        -----
+        This function uses Numba's just-in-time compilation for fast execution. 
+        It computes dimensionless wavenumbers, sorts them, and applies 
+        cosmological formulas to calculate the bispectrum contributions from 
+        both one-halo and three-halo terms.
+        """
+
 
         q = np.array(
             [0, k1 * r_sigma_, k2 * r_sigma_, k3 * r_sigma_]
@@ -102,7 +147,39 @@ def bispec_(k1, k2, k3, z, D1_, r_sigma_, n_eff_, sigma8, nS, h, OmC, OmM, OmB, 
 
 @njit(fastmath=True)
 def linear_pk_(k, h, OmC, OmM, OmB, norm_P, nS):
-        # Eisenstein & Hu linear P(k) (no wiggles)
+        """
+        Compute the linear matter power spectrum P(k) using the Eisenstein & Hu 
+        model without wiggles.
+
+        Parameters:
+        ----------
+        k : float
+            Wavenumber in [h/Mpc].
+        h : float
+            Dimensionless Hubble parameter (H0/100 km/s/Mpc).
+        OmC : float
+            Density parameter for cold dark matter.
+        OmM : float
+            Total matter density parameter.
+        OmB : float
+            Baryonic matter density parameter.
+        norm_P : float
+            Normalization factor for the power spectrum.
+        nS : float
+            Scalar spectral index.
+
+        Returns:
+        -------
+        float
+            The linear matter power spectrum evaluated at the specified wavenumber.
+
+        Notes:
+        -----
+        This function performs a series of calculations to derive the linear power 
+        spectrum from cosmological parameters based on the Eisenstein & Hu framework.
+        It includes unit conversion for wavenumbers and calculates various 
+        parameters related to the background cosmology.
+        """
 
         k *= h  # unit conversion from [h/Mpc] to [1/Mpc]
 
@@ -148,6 +225,33 @@ def linear_pk_(k, h, OmC, OmM, OmB, norm_P, nS):
 
 @njit(fastmath=True)
 def F2_(k1, k2, k3, z, D1, r_sigma, sigma8, OmM, OmL, w):
+        """
+        Compute the F2 kernel for the bihalofit bispectrum for the given wavenumbers and redshift.
+
+        Parameters:
+        ----------
+        k1, k2, k3 : float
+            Wavenumbers corresponding to the three modes of the F2 kernel.
+        z : float
+            Redshift at which the kernel is evaluated.
+        D1 : float
+            Linear growth factor at the specified redshift.
+        r_sigma : float
+            Scale factor related to the nonlinear evolution of density perturbations.
+        sigma8 : float
+            Normalization of the density fluctuations on a scale of 8 h^-1 Mpc.
+        OmM : float
+            Total matter density parameter.
+        OmL : float
+            Dark energy density parameter.
+        w : float
+            Equation of state parameter for dark energy.
+
+        Returns:
+        -------
+        float
+            The computed F2 kernel value.
+        """
 
         q = k3 * r_sigma
 
@@ -163,6 +267,25 @@ def F2_(k1, k2, k3, z, D1, r_sigma, sigma8, OmM, OmL, w):
 
 @njit(fastmath=True)
 def F2_tree_(k1, k2, k3):
+        """
+        Calculate the tree-level F2 kernel based on the wavenumbers.
+
+        Parameters:
+        ----------
+        k1, k2, k3 : float
+            Wavenumbers corresponding to the three modes of the F2 kernel.
+
+        Returns:
+        -------
+        float
+            The computed tree-level F2 kernel value.
+
+        Notes:
+        -----
+        This function computes the tree-level contribution to the F2 kernel using 
+        the wavenumbers and their geometric relations, which is used in 
+        calculating the bispectrum.
+        """
         costheta12 = 0.5 * (k3 * k3 - k1 * k1 - k2 * k2) / (k1 * k2)
         return (
             (5.0 / 7.0)
@@ -172,6 +295,39 @@ def F2_tree_(k1, k2, k3):
         
 @njit(fastmath=True)       
 def bispec_tree_(k1, k2, k3, D1, h, OmC, OmM, OmB, norm_P, nS):
+        """
+        Compute the tree-level bispectrum for the given wavenumbers and cosmological parameters.
+
+        Parameters:
+        ----------
+        k1, k2, k3 : float
+            Wavenumbers corresponding to the three modes of the bispectrum.
+        D1 : float
+            Linear growth factor at the specified redshift.
+        h : float
+            Dimensionless Hubble parameter (H0/100 km/s/Mpc).
+        OmC : float
+            Density parameter for cold dark matter.
+        OmM : float
+            Total matter density parameter.
+        OmB : float
+            Baryonic matter density parameter.
+        norm_P : float
+            Normalization factor for the power spectrum.
+        nS : float
+            Scalar spectral index.
+
+        Returns:
+        -------
+        float
+            The computed tree-level bispectrum value.
+
+        Notes:
+        -----
+        This function calculates the tree-level bispectrum by combining contributions 
+        from the F2 kernels and the linear power spectrum for each pair of wavenumbers.
+        It uses the linear growth factor to account for the growth of structure over time.
+        """
 
         # Compute the tree-level bispectrum
         return (
@@ -188,6 +344,22 @@ def bispec_tree_(k1, k2, k3, D1, h, OmC, OmM, OmB, norm_P, nS):
 
 @njit(fastmath=True)
 def lgr_func_(j, la, y, OmM, OmL, w):
+    """Computes the linear growth rate differential equation.
+
+    Args:
+        j (int): The index for the derivative to compute (0 or 1).
+        la (float): The logarithm of the scale factor.
+        y (ndarray): The current values of the solution.
+        OmM (float): The matter density parameter.
+        OmL (float): The dark energy density parameter.
+        w (float): The equation of state parameter for dark energy.
+
+    Returns:
+        float: The computed derivative or the value of y[1] based on j.
+    
+    Raises:
+        ValueError: If j is not a valid index (not 0 or 1).
+    """
     if(j==0): return y[1]
       
     a=np.exp(la)
@@ -200,14 +372,20 @@ def lgr_func_(j, la, y, OmM, OmL, w):
 
 @njit(fastmath=True)
 def lgr_(z, OmM, OmL, w, eps=1e-4):
-    """Linear growth rate. Uses Runge-Kutta method to integrate the differential equation
+    """Calculates the linear growth rate of the universe.
+
+    Uses the Runge-Kutta method to integrate the differential equation
+    governing the growth of structures in an expanding universe.
 
     Args:
-        z (_type_): _description_
-        eps (_type_, optional): _description_. Defaults to 1e-4.
+        z (float): The redshift at which to evaluate the growth rate.
+        OmM (float): The matter density parameter.
+        OmL (float): The dark energy density parameter.
+        w (float): The equation of state parameter for dark energy.
+        eps (float, optional): The tolerance for convergence. Defaults to 1e-4.
 
     Returns:
-        _type_: _description_
+        float: The linear growth rate at redshift z.
     """
     k1=np.zeros(2)
     k2=np.zeros(2)
@@ -251,6 +429,18 @@ def lgr_(z, OmM, OmL, w, eps=1e-4):
 
 @njit(fastmath=True)
 def window_(x, i):
+    """Evaluates a window function based on the input parameters.
+
+    Args:
+        x (float): The input value for the window function.
+        i (int): The index to select the type of window function.
+
+    Returns:
+        float: The value of the selected window function evaluated at x.
+
+    Raises:
+        ValueError: If i is not a recognized window function index.
+    """
     if i == 0:
         return 3.0 / x**3 * (np.sin(x) - x * np.cos(x))  # top hat
     elif i == 1:
@@ -269,6 +459,23 @@ def window_(x, i):
 
 @njit(fastmath=True)
 def sigmam_(r, j, h, OmC, OmM, OmB, norm_P, nS, sigma8, eps=1e-4):
+    """Calculates the variance of the density field smoothed with a given window function.
+
+    Args:
+        r (float): The smoothing scale in Mpc/h.
+        j (int): The index to select the type of window function.
+        h (float): The dimensionless Hubble parameter.
+        OmC (float): The cold dark matter density parameter.
+        OmM (float): The matter density parameter.
+        OmB (float): The baryonic matter density parameter.
+        norm_P (float): The normalization factor for the power spectrum.
+        nS (float): The spectral index.
+        sigma8 (float): The normalization of the linear density field.
+        eps (float, optional): The tolerance for convergence. Defaults to 1e-4.
+
+    Returns:
+        float: The computed variance of the density field.
+    """
     if sigma8 < 1e-8:
         return 0
 
@@ -328,6 +535,24 @@ def sigmam_(r, j, h, OmC, OmM, OmB, norm_P, nS, sigma8, eps=1e-4):
 
 @njit(fastmath=True)
 def calc_r_sigma_(D1, h, OmC, OmM, OmB, norm_P, nS, sigma8, eps=1e-4):
+    """Calculates the scale radius corresponding to a given linear density fluctuation.
+
+    Uses a bisection method to find the scale radius where the smoothed variance matches the desired density fluctuation.
+
+    Args:
+        D1 (float): The linear growth factor at the redshift of interest.
+        h (float): The dimensionless Hubble parameter.
+        OmC (float): The cold dark matter density parameter.
+        OmM (float): The matter density parameter.
+        OmB (float): The baryonic matter density parameter.
+        norm_P (float): The normalization factor for the power spectrum.
+        nS (float): The spectral index.
+        sigma8 (float): The normalization of the linear density field.
+        eps (float, optional): The tolerance for convergence. Defaults to 1e-4.
+
+    Returns:
+        float: The scale radius corresponding to the linear density fluctuation.
+    """
     if sigma8 < 1e-8:
         return 0
 
@@ -359,6 +584,33 @@ def calc_r_sigma_(D1, h, OmC, OmM, OmB, norm_P, nS, sigma8, eps=1e-4):
 
 
 class cosmology_numba:
+    """
+    A class to handle cosmological calculations including power spectrum and bispectrum
+    based on specified cosmological parameters. It supports baryonification using
+    different methods and precomputes necessary values for further calculations.
+
+    Attributes:
+        h (float): Hubble parameter.
+        sigma8 (float): Amplitude of matter fluctuations.
+        OmB (float): Baryon density parameter.
+        OmC (float): Cold dark matter density parameter.
+        nS (float): Scalar spectral index.
+        w (float): Equation of state parameter for dark energy.
+        OmL (float): Dark energy density parameter.
+        OmM (float): Total matter density parameter (OmB + OmC).
+        f_b (float): Baryon fraction.
+        A_IA (float): Amplitude of intrinsic alignment.
+        powerspec_model (str): Model for the power spectrum. (currently only 'baccoemu' implemented)
+        powerspec_type (str): Type of the power spectrum ('linear' or 'non_linear').
+        baryon_dict (dict): Dictionary of baryon parameters.
+        baryon_parameters (dict): User-defined baryon parameters.
+        baryonify (bool): Whether to include baryonification.
+        D1 (interp1d): Interpolated growth factor as a function of redshift.
+        r_sigma (interp1d): Interpolated scale radius as a function of redshift.
+        n_eff (interp1d): Interpolated effective number density as a function of redshift.
+        ncur (interp1d): Interpolated current density as a function of redshift.
+        fk (interp1d): Interpolated growth rate factor as a function of redshift.
+    """
     def __init__(
         self,
         h=0.7,
@@ -380,6 +632,27 @@ class cosmology_numba:
         baryon_parameters = None,
         baryonify = False,
     ):
+        """
+        Initializes the cosmology_numba class with the given cosmological parameters.
+
+        Parameters:
+            h (float): Hubble parameter.
+            sigma8 (float): Amplitude of matter fluctuations.
+            OmB (float): Baryon density parameter.
+            OmC (float): Cold dark matter density parameter.
+            nS (float): Scalar spectral index.
+            w (float): Equation of state parameter for dark energy.
+            OmL (float): Dark energy density parameter.
+            A_IA (float): Amplitude of intrinsic alignment.
+            zmin (float): Minimum redshift for calculations.
+            zmax (float): Maximum redshift for calculations.
+            zbins (int): Number of redshift bins for precomputation.
+            powerspec (str): Model for the power spectrum.
+            powerspec_type (str): Type of the power spectrum ('linear' or 'non_linear').
+            baryon_dict (dict): Dictionary of baryon parameters (if any).
+            baryon_parameters (dict): User-defined baryon parameters (if any).
+            baryonify (bool): Whether to include baryonification.
+        """
 
         self.h = h
         self.sigma8 = sigma8
@@ -406,14 +679,14 @@ class cosmology_numba:
         
         self.baryon_dict = baryon_dict
         self.baryon_parameters = baryon_parameters
-        self.powerspec_baryonification = baryon_dict['powerspec_baryonification']
         
         
         
         if baryon_dict is not None:
+            self.powerspec_baryonification_type = baryon_dict['powerspec_baryonification_type']
             self.bispectra_baryonification = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['bispectrum_emulator_file'])
             
-            if(self.powerspec_baryonification=='user'):
+            if(self.powerspec_baryonification_type=='user'):
                 self.powerspectra_baryonification = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['powerspectrum_emulator_file'])
             
             self.baryon_kmin = self.baryon_dict['prior']['k'][0]
@@ -433,16 +706,21 @@ class cosmology_numba:
 
 
     def check_prior(self):
-        
+        """
+        Checks if the baryon parameters are within the prior ranges defined in baryon_dict.
+
+        Raises:
+            ValueError: If any baryon parameter or f_b is out of range.
+        """
     
         if((self.f_b<self.baryon_dict['prior']['f_b'][0])
            or(self.f_b>self.baryon_dict['prior']['f_b'][1])):
-            sys.exit(f'f_b out of range ['+str(self.baryon_dict['prior']['expfactor'][0])+','+str(self.baryon_dict['prior']['expfactor'][1])+']')
+            raise ValueError(f'f_b out of range ['+str(self.baryon_dict['prior']['expfactor'][0])+','+str(self.baryon_dict['prior']['expfactor'][1])+']')
         
         for name in self.baryon_parameters.keys():
             if((self.baryon_parameters[name]<self.baryon_dict['prior'][name][0])
                or(self.baryon_parameters[name]>self.baryon_dict['prior'][name][1])):
-                sys.exit(name+' out of range ['+str(self.baryon_dict['prior'][name][0])+','+str(self.baryon_dict['prior'][name][1])+']')
+                raise ValueError(name+' out of range ['+str(self.baryon_dict['prior'][name][0])+','+str(self.baryon_dict['prior'][name][1])+']')
             
         print('All baryon parameters inside training range')
         
@@ -450,7 +728,16 @@ class cosmology_numba:
 
 
     def input_baryon_params(self, kvalues, z):
-    
+        """
+        Prepares input parameters for baryonification based on k-values and redshift.
+
+        Parameters:
+            kvalues (list): List of k-values (wavenumbers). [h/MPc]
+            z (float): Redshift value.
+
+        Returns:
+            dict: Dictionary containing baryon parameters for the specified k-values and z.
+        """
         params = {}
         if(len(kvalues)==1):
             params['k'] = [kvalues[0]]
@@ -470,9 +757,18 @@ class cosmology_numba:
         return params
   
 
-
+    #### IS THIS FUNCTION REALLY NEEDED?
     def input_baryon_params_singlek(self, kvalues, z):
-    
+        """
+        Prepares input parameters for baryonification based on a single k-value and redshift.
+
+        Parameters:
+            kvalues (list): List of k-values (wavenumbers). [h/Mpc]
+            z (float): Redshift value.
+
+        Returns:
+            dict: Dictionary containing baryon parameters for the specified single k-value and z.
+        """
         params = {}
         if(len(kvalues)==1):
             params['k'] = [kvalues[0]]
@@ -495,6 +791,16 @@ class cosmology_numba:
     
     
     def input_baryon_params_multiplek(self, kvalues, z):
+        """
+        Prepares input parameters for baryonification based on a kvalues and redshift.
+
+        Parameters:
+            kvalues (list): List of k-values (wavenumbers). [h/Mpc]
+            z (float): Redshift value.
+
+        Returns:
+            dict: Dictionary containing baryon parameters for the specified kvalues and z.
+        """
     
         params = {}
         if(len(kvalues.shape)==1):
@@ -518,6 +824,54 @@ class cosmology_numba:
 
 
     def powerspec(self, k, z):
+        """
+        Computes the power spectrum for given wavenumbers `k` and redshift `z`, 
+        with options for linear or non-linear spectra and optional baryonic corrections.
+
+        Parameters
+        ----------
+        k : array-like
+            Array of wavenumbers at which the power spectrum is calculated.
+            
+        z : float
+            Redshift value at which the power spectrum is evaluated.
+
+        Returns
+        -------
+        array-like
+            Power spectrum values evaluated at the input `k` values, potentially modified by 
+            baryonic corrections if enabled.
+
+        Raises
+        ------
+        ValueError
+            If an unsupported power spectrum model or type is provided, or if the required baryonic 
+            parameters are missing when baryonification is requested.
+
+        Notes
+        -----
+       
+        Uses the Bacco emulator for cosmological power spectrum calculations 
+        with parameters specified for cold dark matter, baryons, etc. It allows the computation 
+        of both linear and non-linear spectra within specified redshift (`z`) and wavenumber (`k`) 
+        ranges.
+        
+        - Linear power spectrum is valid for `0.25 < a <= 1.0` and `1e-4 < k < 4.692`.
+        - Non-linear power spectrum is valid for `0.4 < a <= 1.0` and `1e-2 < k < 4.692`.
+
+        Optional baryonic corrections can be applied if `self.baryonify` is set to `True`, using either:
+        - `baccoemu_boost`: Requires specific baryonic parameters for corrections.
+        - `user`: Allows user-defined baryonic correction models.
+
+        Warnings are issued if the requested redshift or wavenumber is out of the emulator’s 
+        defined range, and values are set to zero in such cases.
+        
+        Example
+        -------
+        # Assuming an instance `cosmo` with powerspec model 'baccoemu' and necessary parameters set:
+        pk_values = cosmo.powerspec(k=np.array([0.1, 0.5, 1.0]), z=0.5)
+        
+        """
         a=1/(z+1)
         
 
@@ -536,27 +890,40 @@ class cosmology_numba:
                         'expfactor'     :  a
                 }
             
-            # Check that k is within emulator range
             
+            # Calculate linear power spectrum
             if((a>0.25)&(a<=1.0)):
-                mask = (k<4.692772528625323)&(k>1e-4)
-                if(np.sum(mask)>0):
-                    _, pk[mask] = self.emulator.get_linear_pk(k=k[mask], baryonic_boost=False, **params_bacco)
-            else:
+                mask = (k<4.692772528625323)&(k>1e-4) # Check that k is in valid range (larger range than for non-linear)
+
+                if(np.sum(mask)==1): # If there is only one k value we need to pad the k-array with another value because bacco requires at least two k values
+                    ktmp=np.array([k[mask][0], 1e-3]) # Padding
+                    _, pktmp = self.emulator.get_linear_pk(k=(ktmp), baryonic_boost=False, **params_bacco) # Calculation for both ks
+                    pk[mask] = pktmp[0] # Keeping only the wanted value 
+                elif(np.sum(mask)>1): # If there are multiple ks, vectorized calculation of Pk
+                    _, pk[mask] = self.emulator.get_linear_pk(k=(k[mask]), baryonic_boost=False, **params_bacco)
+                else:
+                    pass
+            else: # Warning if we are outside the requested range
                 warnings.warn("You are requesting the Bacco linear power spectrum at k's and a's where the emulator is not defined. I am setting the value to zero.")
         
+            # If wanted - calculate the non-linear powerspectrum
             if(self.powerspec_type=='non_linear'):
                 if((a>0.4)&(a<=1.0)):
                     mask = (k<4.692772528625323)&(k>1e-2)
-                    # print('k, non linear', mask, np.sum(mask),k)
-                    if(np.sum(mask)>0):
-                        _, pk[mask] = self.emulator.get_nonlinear_pk(k=k[mask], baryonic_boost=False, **params_bacco)
+                    if(np.sum(mask)==1): # If there is only one k value we need to pad the k-array with another value because bacco requires at least two k values
+                        ktmp=np.array([k[mask][0], 1e-3])
+                        _, pktmp = self.emulator.get_nonlinear_pk(k=(ktmp), baryonic_boost=False, **params_bacco)
+                        pk[mask] = pktmp[0]
+                    elif(np.sum(mask)>1): # If there are multiple ks, vectorized calculation of Pk
+                        _, pk[mask] = self.emulator.get_nonlinear_pk(k=(k[mask]), baryonic_boost=False, **params_bacco)
+                    else:
+                        pass
                 else:
                     warnings.warn("You are requesting the Bacco linear or non-linear power spectrum at k's and a's where the emulator is not defined. I am setting the value to zero.")
             elif(self.powerspec_type=='linear'):
                 pass
             else:
-                raise ValueError("powerspec_type is not defined, use non_linear")
+                raise ValueError(f"powerspec_type {self.powerspec_type} is not defined, use 'non_linear' or 'linear'")
                 
         else:
             raise ValueError("Powerspectrum model is not set!")
@@ -564,7 +931,7 @@ class cosmology_numba:
 
         powerspec_baryon_correction=np.ones_like(k)
         if(self.baryonify):
-            if self.powerspec_baryonification=='baccoemu_boost':
+            if self.powerspec_baryonification_type=='baccoemu_boost':
                 if not hasattr(self, 'baryon_parameters'):
                     raise ValueError("If you want to use the bacco baryonification you need to give the bacco baryon parameters! Use cosmo.baryonParams=baryonParams for this!")
                 
@@ -591,16 +958,16 @@ class cosmology_numba:
                     mask = (k<self.baryon_kmax)&(k>self.baryon_kmin)  
                     _, powerspec_baryon_correction[mask] = self.emulator.get_baryonic_boost(k=k[mask], **params_bacco)
                 
-            elif self.powerspec_baryonification=='user':
+            elif self.powerspec_baryonification_type=='user':
                 if((z<self.baryon_zmax) & (z>=self.baryon_zmin)):
                     mask = (k<self.baryon_kmax)&(k>self.baryon_kmin)  
                     params = self.input_baryon_params_multiplek(kvalues = k[mask], z=z)
                     powerspec_baryon_correction[mask] = self.powerspectra_baryonification.rescaled_predictions_np(params).flatten() 
 
-            elif self.powerspec_baryonification=='None':
+            elif self.powerspec_baryonification_type=='None':
                 pass
             else:
-                raise ValueError(f"{self.powerspec_baryonification} not implemented as baryonification for powerspectrum, use either user or Ps_nonlin_bary_bacco as powerspec_baryonification")
+                raise ValueError(f"{self.powerspec_baryonification_type} not implemented as baryonification for powerspectrum, use either user or Ps_nonlin_bary_bacco as powerspec_baryonification_type")
 
         return pk*powerspec_baryon_correction
         
@@ -608,7 +975,14 @@ class cosmology_numba:
 
     
     def precomputations(self, zmin, zmax, zbins, verbose=True):
+        """
+        Precomputes necessary values for the cosmological calculations over specified redshift range.
 
+        Parameters:
+            zmin (float): Minimum redshift.
+            zmax (float): Maximum redshift.
+            zbins (int): Number of redshift bins.
+        """
         self.norm_P = 1  # initial setting, is overridden in next step
         self.norm_P = self.sigma8 / sigmam_(8.0, 0, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS, self.sigma8)
         
@@ -648,6 +1022,40 @@ class cosmology_numba:
 
 
     def bispec(self, k1, k2, k3, z):
+        """
+        Computes the bispectrum for a triangle configuration defined by wavenumbers `k1`, `k2`, and `k3`
+        at a given redshift `z`. The calculation includes an optional baryonic correction if enabled.
+
+        Parameters
+        ----------
+        k1, k2, k3 : float
+            Wavenumbers defining the triangle configuration for the bispectrum.
+            
+        z : float
+            Redshift at which the bispectrum is evaluated.
+
+        Returns
+        -------
+        float
+            Bispectrum value for the given wavenumbers and redshift, adjusted for baryonic effects if applicable.
+
+        Notes
+        -----
+        The bispectrum is computed using:
+        
+        - The tree-level bispectrum approximation for redshifts `z > 10.0`.
+        - A non-linear model for redshifts `z <= 10.0`.
+        
+        If `self.baryonify` is enabled and the input wavenumbers and redshift are within the 
+        defined baryonic range (`baryon_kmin`, `baryon_kmax`, `baryon_zmin`, and `baryon_zmax`), 
+        a baryonic correction is applied using parameters set in `self.input_baryon_params`.
+
+        Example
+        -------
+        # Assuming `cosmo` is an instance with required parameters set:
+        bispectrum_value = cosmo.bispec(k1=0.1, k2=0.2, k3=0.15, z=1.0)
+
+        """
 
         D1_ = self.D1(z)
         r_sigma_ = self.r_sigma(z)
@@ -660,6 +1068,8 @@ class cosmology_numba:
                &(z<self.baryon_zmax) & (z>=self.baryon_zmin)):  
                 params = self.input_baryon_params(kvalues = np.array([k1, k2, k3]), z=z)
                 bispec_baryon_correction = self.bispectra_baryonification.rescaled_predictions_np(params).flatten()[0] 
+            else:
+                warnings.warn("You are requesting baryonification at ks or zs outside of the emulator range. The baryon correction is set to unity here.")
 
         if z > 10.0:
             return bispec_tree_(k1, k2, k3, D1_, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS) * bispec_baryon_correction
@@ -670,11 +1080,60 @@ class cosmology_numba:
 
     
     def calc_fk(self, z):
+        """
+        Calculates the comoving distance to a given redshift `z` using numerical integration.
+
+        Parameters
+        ----------
+        z : float
+            Redshift value for which the comoving distance is calculated.
+
+        Returns
+        -------
+        float
+            The comoving distance to redshift `z` in units of Mpc/h.
+
+        Notes
+        -----
+        This calculation integrates the inverse of the Hubble parameter from 0 to `z`, 
+        using `self.Einv` for the integrand. The result is scaled by `c / H0`.
+
+        Example
+        -------
+        # Assuming `cosmo` is an instance with required parameters set:
+        comoving_distance = cosmo.calc_fk(z=1.5)
+        """
         return integrate.quad(lambda a: self.Einv(a), 0, z)[0]*c_over_H0
 
     
     def Einv(self, z):
+        """
+        Computes the inverse of the Hubble parameter at a given redshift `z` for a cosmological model 
+        with matter and dark energy densities.
 
+        Parameters
+        ----------
+        z : float
+            Redshift at which to evaluate the inverse Hubble parameter.
+
+        Returns
+        -------
+        float
+            The inverse of the Hubble parameter at redshift `z`.
+
+        Notes
+        -----
+        This function uses the matter density parameter `OmM`, the dark energy density parameter `OmL`, 
+        and the dark energy equation of state parameter `w` to compute the inverse Hubble parameter.
+        The calculation is given by:
+        
+            1 / sqrt(OmM * (1 + z)^3 + OmL * (1 + z)^(3 * (1 + w)))
+
+        Example
+        -------
+        # Assuming `cosmo` is an instance with required parameters set:
+        hubble_inverse = cosmo.Einv(z=0.5)
+        """
         return 1 / (
             np.sqrt(self.OmM * pow(1 + z, 3) 
                     + self.OmL * pow(1 + z, 3 
@@ -682,6 +1141,31 @@ class cosmology_numba:
         )
 
     def om_m_of_z(self, z):
-        
+        """
+        Calculates the matter density parameter Omega_m(z) at a given redshift `z`.
+
+        Parameters
+        ----------
+        z : float
+            Redshift value at which Omega_m(z) is calculated.
+
+        Returns
+        -------
+        float
+            The matter density parameter at redshift `z`.
+
+        Notes
+        -----
+        Omega_m(z) is calculated using the matter density `OmM`, the dark energy density `OmL`, 
+        and the scale factor `a = 1 / (1 + z)` as follows:
+
+            Omega_m(z) = OmM / (OmM + a * (a^2 * OmL + (1 - OmM - OmL)))
+
+        Example
+        -------
+        # Assuming `cosmo` is an instance with required parameters set:
+        omega_m_z = cosmo.om_m_of_z(z=0.5)
+
+        """
         aa = 1. / (1 + z)
         return self.OmM / (self.OmM + aa * (aa * aa * self.OmL + (1. - self.OmM - self.OmL)))
