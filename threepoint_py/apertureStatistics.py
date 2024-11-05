@@ -1,5 +1,4 @@
 import numpy as np
-from scipy.interpolate import RegularGridInterpolator, interp1d
 
 from scipy import integrate
 from numba import njit
