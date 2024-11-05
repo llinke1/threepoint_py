@@ -257,9 +257,7 @@ class limber:
         
         prefactor = self.prefactor_bkappa(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
         
-        if self.AIA==None:
-            warnings.warn("IA model is not set, so no IA is assumed right now")
-        elif self.AIA!=0:
+        if self.AIA!=0:
             prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
             prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo3, tomo1, tomo2)
             prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo2, tomo3, tomo1)
@@ -365,9 +363,7 @@ class limber:
         
         prefactor = self.prefactor_pgg(z, ell, tomo1, tomo2)
         
-        if self.AIA==None:
-            warnings.warn("IA model is not set, so no IA is assumed right now")
-        elif self.AIA!=0:
+        if self.AIA!=0:
             prefactor+=self.prefactor_pgi(z, ell, tomo1, tomo2)
             prefactor+=self.prefactor_pgi(z, ell, tomo2, tomo1)
             prefactor+=self.prefactor_pii(z, ell, tomo1, tomo2)
