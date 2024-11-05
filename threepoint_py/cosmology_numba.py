@@ -536,21 +536,34 @@ class cosmology_numba:
                         'expfactor'     :  a
                 }
             
-            # Check that k is within emulator range
             
+            # Calculate linear power spectrum
             if((a>0.25)&(a<=1.0)):
-                mask = (k<4.692772528625323)&(k>1e-4)
-                if(np.sum(mask)>0):
-                    _, pk[mask] = self.emulator.get_linear_pk(k=k[mask], baryonic_boost=False, **params_bacco)
-            else:
+                mask = (k<4.692772528625323)&(k>1e-4) # Check that k is in valid range (larger range than for non-linear)
+
+                if(np.sum(mask)==1): # If there is only one k value we need to pad the k-array with another value because bacco requires at least two k values
+                    ktmp=np.array([k[mask][0], 1e-3]) # Padding
+                    _, pktmp = self.emulator.get_linear_pk(k=(ktmp), baryonic_boost=False, **params_bacco) # Calculation for both ks
+                    pk[mask] = pktmp[0] # Keeping only the wanted value 
+                elif(np.sum(mask)>1): # If there are multiple ks, vectorized calculation of Pk
+                    _, pk[mask] = self.emulator.get_linear_pk(k=(k[mask]), baryonic_boost=False, **params_bacco)
+                else:
+                    pass
+            else: # Warning if we are outside the requested range
                 warnings.warn("You are requesting the Bacco linear power spectrum at k's and a's where the emulator is not defined. I am setting the value to zero.")
         
+            # If wanted - calculate the non-linear powerspectrum
             if(self.powerspec_type=='non_linear'):
                 if((a>0.4)&(a<=1.0)):
                     mask = (k<4.692772528625323)&(k>1e-2)
-                    # print('k, non linear', mask, np.sum(mask),k)
-                    if(np.sum(mask)>0):
-                        _, pk[mask] = self.emulator.get_nonlinear_pk(k=k[mask], baryonic_boost=False, **params_bacco)
+                    if(np.sum(mask)==1): # If there is only one k value we need to pad the k-array with another value because bacco requires at least two k values
+                        ktmp=np.array([k[mask][0], 1e-3])
+                        _, pktmp = self.emulator.get_nonlinear_pk(k=(ktmp), baryonic_boost=False, **params_bacco)
+                        pk[mask] = pktmp[0]
+                    elif(np.sum(mask)>1): # If there are multiple ks, vectorized calculation of Pk
+                        _, pk[mask] = self.emulator.get_nonlinear_pk(k=(k[mask]), baryonic_boost=False, **params_bacco)
+                    else:
+                        pass
                 else:
                     warnings.warn("You are requesting the Bacco linear or non-linear power spectrum at k's and a's where the emulator is not defined. I am setting the value to zero.")
             elif(self.powerspec_type=='linear'):
