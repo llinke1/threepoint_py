@@ -468,12 +468,6 @@ class apertureStatistics:
 
 
     def integrand_Map2(self, ell, theta, tomo1, tomo2):
-        combi=f"{tomo1}-{tomo2}"
-
-        return integrand_Map2_helper(ell, theta, self.pkappas[combi], self.ell_values)
-
-
-    def integrand_Map2(self, ell, theta, tomo1, tomo2):
         """
         Calculates the integrand for the second-order aperture mass (Map2) statistic.
 
@@ -490,6 +484,27 @@ class apertureStatistics:
         -------
         float
             The value of the Map2 integrand at the specified inputs.
+        """
+        combi=f"{tomo1}-{tomo2}"
+
+        return integrand_Map2_helper(ell, theta, self.pkappas[combi], self.ell_values)
+
+
+    def Map2(self, theta, tomo1, tomo2):
+        """
+        Calculates the second-order aperture mass (Map2) statistic.
+
+        Parameters
+        ----------
+        theta : float
+            Aperture radius in radians.
+        tomo1, tomo2 : int
+            Tomography bin indices.
+
+        Returns
+        -------
+        float
+            The value of the Map2 at the specified inputs.
         """
 
         # Define the integration limits
