@@ -21,4 +21,4 @@ Next developments will be:
 
 Contributors:
 Laila Linke (laila.linke@uibk.ac.at),
-Pierre Burger
+Pierre Burger (pierre.burger@uwaterloo.ca)
