@@ -15,7 +15,7 @@ os.environ['TF_USE_LEGACY_KERAS'] = "1"
 ```
 before importing `threepoint_py`. Previous versions of tensorflow are not available for python 3.12, making this change vital!
 
-The code can calculate the matter power and bispectrum and the (2D)-lensing bispectrum, the impact of intrinsic alignments (via the model used by e.g. Burger+ 2024) and aperture statistics $\langle M_\mathrm{ap}\rangle^2$ and $\langle M_\mathrm{ap} \rangle^3$ (see e.g. Heydenreich+ 2023). It also includes a baryonification model for the bispectrum based on the BACCO baryonification model (Burger, Aricó, Linke et al, in prep.).
+The code can calculate the matter power and bispectrum and the (2D)-lensing bispectrum, the impact of intrinsic alignments (via the model used by e.g. Burger+ 2024) and aperture statistics $\langle M_\mathrm{ap}^2\rangle$ and $\langle M_\mathrm{ap}^3 \rangle$ (see e.g. Heydenreich+ 2023). It also includes a baryonification model for the bispectrum based on the BACCO baryonification model (Burger, Aricó, Linke et al, in prep.).
 Next developments will be:
 - Including COSEBIs calculation
 
