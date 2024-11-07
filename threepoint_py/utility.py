@@ -2,6 +2,7 @@
 import numpy as np
 import os
 import re
+from numba import njit
 
 import pickle
 from scipy.interpolate import CubicSpline
@@ -72,7 +73,7 @@ def readTableFile(filename):
     data_dict = {}
 
     if not os.path.exists(filename):
-        raise FileExistsError(f"{filename} does not exist!")
+        raise FileNotFoundError(f"{filename} does not exist!")
     
     with open(filename, 'r') as file:
         for line in file:
@@ -139,3 +140,112 @@ def load_splines(filename):
     
     return splines_dict
 
+
+
+@njit
+def custom_interpolate(ell1_values, ell2_values, phi_values, bkappa_grid, ell1, ell2, phi):
+    """
+    Performs trilinear interpolation on a 3D grid of `bkappa` values based on the given 
+    `ell1`, `ell2`, and `phi` coordinates. 
+
+    Parameters
+    ----------
+    ell1_values : numpy.ndarray
+        1D array of `ell1` coordinate values in ascending order.
+    ell2_values : numpy.ndarray
+        1D array of `ell2` coordinate values in ascending order.
+    phi_values : numpy.ndarray
+        1D array of `phi` coordinate values in ascending order.
+    bkappa_grid : numpy.ndarray
+        3D array containing `bkappa` values, where each entry corresponds to a specific 
+        combination of `ell1`, `ell2`, and `phi` values.
+    ell1 : float
+        Target `ell1` coordinate for interpolation.
+    ell2 : float
+        Target `ell2` coordinate for interpolation.
+    phi : float
+        Target `phi` coordinate for interpolation.
+
+    Returns
+    -------
+    float
+        Interpolated `bkappa` value at the specified (`ell1`, `ell2`, `phi`) point.
+
+    Notes
+    -----
+    This function assumes that `ell1_values`, `ell2_values`, and `phi_values` are 
+    uniformly spaced and ordered in ascending fashion. The method will perform 
+    boundary checks and handle cases where the coordinates fall at the edges of 
+    the grid.
+    """
+    i = np.searchsorted(ell1_values, ell1) - 1
+    j = np.searchsorted(ell2_values, ell2) - 1
+    k = np.searchsorted(phi_values, phi) - 1
+    
+    # Handle boundaries
+    i = max(min(i, len(ell1_values) - 2), 0)
+    j = max(min(j, len(ell2_values) - 2), 0)
+    k = max(min(k, len(phi_values) - 2), 0)
+    
+    x1, x2 = ell1_values[i], ell1_values[i+1]
+    y1, y2 = ell2_values[j], ell2_values[j+1]
+    z1, z2 = phi_values[k], phi_values[k+1]
+    
+    # Trilinear interpolation
+    f111 = bkappa_grid[i, j, k]
+    f112 = bkappa_grid[i, j, k+1]
+    f121 = bkappa_grid[i, j+1, k]
+    f122 = bkappa_grid[i, j+1, k+1]
+    f211 = bkappa_grid[i+1, j, k]
+    f212 = bkappa_grid[i+1, j, k+1]
+    f221 = bkappa_grid[i+1, j+1, k]
+    f222 = bkappa_grid[i+1, j+1, k+1]
+    
+    f11 = (f111 * (z2 - phi) + f112 * (phi - z1)) / (z2 - z1)
+    f12 = (f121 * (z2 - phi) + f122 * (phi - z1)) / (z2 - z1)
+    f21 = (f211 * (z2 - phi) + f212 * (phi - z1)) / (z2 - z1)
+    f22 = (f221 * (z2 - phi) + f222 * (phi - z1)) / (z2 - z1)
+    
+    f1 = (f11 * (y2 - ell2) + f12 * (ell2 - y1)) / (y2 - y1)
+    f2 = (f21 * (y2 - ell2) + f22 * (ell2 - y1)) / (y2 - y1)
+    
+    return (f1 * (x2 - ell1) + f2 * (ell1 - x1)) / (x2 - x1)
+
+
+@njit
+def custom_interpolate_1d(x_values, y_values, x):
+    """
+    Performs linear interpolation on a 1D grid of `y` values based on the given `x` coordinate.
+
+    Parameters
+    ----------
+    x_values : numpy.ndarray
+        1D array of `x` coordinate values in ascending order.
+    y_values : numpy.ndarray
+        1D array of `y` values corresponding to each `x` coordinate in `x_values`.
+    x : float
+        Target `x` coordinate for interpolation.
+
+    Returns
+    -------
+    float
+        Interpolated `y` value at the specified `x` point.
+
+    Notes
+    -----
+    This function uses linear interpolation to estimate the `y` value at the given `x` coordinate.
+    The function assumes `x_values` are in ascending order. Boundary cases are handled by clamping
+    the interpolation interval to the edges of the `x_values` array if `x` is outside the range.
+    """
+    # Find the interval in x_values that contains x
+    i = np.searchsorted(x_values, x) - 1
+
+    # Handle boundaries: make sure i is within the valid range
+    i = max(min(i, len(x_values) - 2), 0)
+    
+    # Get the x-values and y-values at the interval boundaries
+    x1, x2 = x_values[i], x_values[i+1]
+    y1, y2 = y_values[i], y_values[i+1]
+
+    # Linear interpolation formula
+    return y1 + (y2 - y1) * (x - x1) / (x2 - x1)
