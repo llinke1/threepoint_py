@@ -3,14 +3,22 @@ import os
 from scipy.interpolate import CubicSpline
 from scipy.special import j0, jn_zeros
 from scipy.special import roots_legendre
+from scipy import integrate
 
+from .utility import *
+from .constants import *
 
-from .utility import readTableFile, save_splines, load_splines
+@njit
+def integrand_En_helper(ell, pkappas, ell_values, W):
+    pk = custom_interpolate_1d(ell_values, pkappas, ell)
+
+    return ell * pk * W
 
 class cosebis:
     def __init__(self, thMin: float, thMax: float, nMax: int, 
-                 folderTs="None", folderWs="None", cosebitype="log",
-                 fileTRoots="None", fileTNorms="None"):
+                 limber : object, cosebitype="log",
+                 fileWs="None", fileTs="None", 
+                 folderRootsNorms="None"):
         
         self.thMin=thMin
         self.thMax=thMax
@@ -20,26 +28,40 @@ class cosebis:
         self.thMinRad=np.deg2rad(thMin/60)
         self.thMaxRad=np.deg2rad(thMax/60)
 
+        self.ellMin=1
+        self.ellMax=100*np.pi*self.nMax/self.thMaxRad
+
+        self.limber=limber
+
         if self.nMax>20:
             raise ValueError("I only have the roots and norm for the COSEBI filter functions for n <= 20")
         
         if self.cosebitype!="log":
             raise NotImplementedError("Only log cosebis are implemented. Change cosebitype to 'log'")
 
-        # if not os.path.exists(folderWs):
-        #     print(f"Folder {folderWs} does not exist. Will calculate Ws.")
-        #     os.mkdir(folderWs)
-    
-        #     if not os.path.exists(folderTs):
-        #         print(f"Folder {folderTs} does not exist. Will calculate Ts.")
+        if os.path.exists(fileWs):
+            print(f"Loading Ws from {fileWs}")
+            self.Ws=self.loadWs(fileWs)
+        else:
+            print(f"File for Ws {fileWs} does not exist. Will calculate Ws.")
 
-        #     self.Ws=self.calculateWs()
-        #     self.saveWs(folderWs)
+            if os.path.exists(fileTs):
+                print(f"Loading Ts from {fileTs}")
+                self.Ts=self.loadTs(fileTs)
+            else:
+                print(f"File for Ts {fileTs} does not exist. Will calculate Ts.")
+                if (not os.path.exists(folderRootsNorms)):
+                    raise FileNotFoundError(f"Could not find folder {folderRootsNorms} for T roots and norms. Please provide this folder!")
+                
+                self.calculateTs(folderRootsNorms, filenameTs=fileTs)
+                print("Finished calculating Ts")
+            
+            print("Calculating Ws")
+            self.calculateWs(filenameWs=fileWs)
+            print("Finished calculating Ts")
 
-        # else:
-        #     print(f"Reading Ws from {folderWs}")
-        #     self.Ws = self.readWs(folderWs)
-
+        print("Precomputing projected powerspectrum")
+        self.precompute_pkappa_allTomos()
 
     def readTRootsNorms(self, folderRootsNorms):
         fn_norms=f"{folderRootsNorms}/Normalization_{self.thMin:.2f}-{self.thMax:.2f}.table"
@@ -141,10 +163,9 @@ class cosebis:
 
 
     def calculateWs(self, filenameWs="None"):
-        ellMin=1
-        ellMax=100*np.pi*self.nMax/self.thMaxRad
 
-        ells=np.geomspace(ellMin, ellMax, 10000)
+
+        ells=np.geomspace(self.ellMin, self.ellMax, 10000)
 
         self.Ws={}
 
@@ -166,3 +187,72 @@ class cosebis:
 
     def loadWs(self, filenameWs):
         self.Ws=load_splines(filenameWs)
+
+
+
+    def precompute_pkappa_allTomos(self):
+        """
+        Precomputes the power spectrum (pkappa) on a 1D grid for all unique tomography combinations.
+
+        Parameters
+        ----------
+        ell_range : list, optional, default=[1, 20000]
+            Range of `ell` values for power spectrum grid.
+
+        Notes
+        -----
+        Saves computed `pkappa` values in `pkappas`, keyed by tomography combination.
+        """
+
+        self.pkappas={}
+
+        self.ell_values = np.logspace(self.ellMin, self.ellMax, 20)  # Logarithmically spaced
+        
+        for tomo1 in range(self.Ntomos):
+            for tomo2 in range(tomo1, self.Ntomos):
+                combi=f"{tomo1}-{tomo2}"
+
+                self.pkappas[combi]=self.precompute_pkappa(self.ell_values, tomo1, tomo2)
+
+    
+
+    def precompute_pkappa(self, ell_values, tomo1, tomo2):
+        """
+        Computes the power spectrum grid for a specific tomography combination.
+
+        Parameters
+        ----------
+        ell_values : numpy.ndarray
+            1D array of `ell` values for the grid.
+        tomo1, tomo2 : int
+            Tomography bin indices.
+
+        Returns
+        -------
+        numpy.ndarray
+            1D array of computed `pkappa` values for the specified tomography combination.
+        """
+
+        # Compute bkappa values on the grid
+        pkappa_grid = self.limber.powerspectrum_projected(ell_values, tomo1, tomo2)
+
+        return pkappa_grid
+
+
+    def integrand_En(self, ell, n, tomo1, tomo2):
+        combi=f"{tomo1}-{tomo2}"
+        
+        return integrand_En_helper(ell, self.pkappas[combi], self.ell_values, self.Ws[n](ell))
+
+
+    def En(self, n, tomo1, tomo2):
+        ellLimits=[self.ellMin, self.ellMax]
+
+        def integrand_wrapper(ell):
+            return self.integrand_En(ell, n, tomo1, tomo2)
+        
+        opts={'epsrel':epsrel, 'limit':15}
+
+        result, error = integrate.nquad(integrand_wrapper, [ellLimits], opts=opts)
+
+        return result
