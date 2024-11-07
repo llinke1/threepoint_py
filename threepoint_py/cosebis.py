@@ -10,28 +10,73 @@ from .constants import *
 
 @njit
 def integrand_En_helper(ell, pkappas, ell_values, W):
-    pk = custom_interpolate_1d(ell_values, pkappas, ell)
+    """
+    Helper function to compute the integrand for En.
 
+    Parameters
+    ----------
+    ell : float
+        The ell value.
+    pkappas : numpy.ndarray
+        Precomputed power spectrum values.
+    ell_values : numpy.ndarray
+        Array of ell values.
+    W : float
+        The value of W function at ell.
+
+    Returns
+    -------
+    float
+        The result of the integrand computation.
+    """
+    pk = custom_interpolate_1d(ell_values, pkappas, ell)
     return ell * pk * W
 
 class cosebis:
+    """
+    Class for calculating COSEBIs (Complete Orthogonal Sets of E/B-mode Integrals) for weak gravitational lensing
+    from power spectrum. Based on the prescription in Asgari et al. (2012) and Schneider et al. (2010)
+
+    Parameters
+    ----------
+    thMin : float
+        Minimum angular scale in arcminutes.
+    thMax : float
+        Maximum angular scale in arcminutes.
+    nMax : int
+        Maximum COSEBI order.
+    limber : object
+        Limber approximation object for power spectrum computation.
+    cosebitype : str, optional, default="log"
+        Type of COSEBIs to compute (only "log" is currently implemented).
+    fileWs : str, optional
+        Path to file storing precomputed Ws (filter functions).
+    fileTs : str, optional
+        Path to file storing precomputed Ts (Polynomial functions).
+    folderRootsNorms : str, optional
+        Folder containing roots and norms for T function calculations.
+    verbose : bool, optional
+        Control amount of output
+    """
     def __init__(self, thMin: float, thMax: float, nMax: int, 
                  limber : object, cosebitype="log",
                  fileWs="None", fileTs="None", 
-                 folderRootsNorms="None"):
+                 folderRootsNorms="None", verbose=True):
         
-        self.thMin=thMin
-        self.thMax=thMax
-        self.nMax=nMax
-        self.cosebitype=cosebitype
+        self.thMin=thMin # Minimum angular scale in arcmin
+        self.thMax=thMax # Maximum angular scale in arcmin
+        self.nMax=nMax # Maximum cosebi order
+        self.cosebitype=cosebitype # Cosebi type
 
-        self.thMinRad=np.deg2rad(thMin/60)
-        self.thMaxRad=np.deg2rad(thMax/60)
+        self.thMinRad=np.deg2rad(thMin/60) # Minimum angular scale in rad
+        self.thMaxRad=np.deg2rad(thMax/60) # Maximum angular scale in rad
 
-        self.ellMin=1
-        self.ellMax=100*np.pi*self.nMax/self.thMaxRad
+        self.ellMin=1 # Minimum ell
+        self.ellMax=100*np.pi*self.nMax/self.thMaxRad # Maximum ell
 
         self.limber=limber
+
+        self.verbose=verbose
 
         if self.nMax>20:
             raise ValueError("I only have the roots and norm for the COSEBI filter functions for n <= 20")
@@ -43,38 +88,73 @@ class cosebis:
             print(f"Loading Ws from {fileWs}")
             self.Ws=self.loadWs(fileWs)
         else:
-            print(f"File for Ws {fileWs} does not exist. Will calculate Ws.")
+            if self.verbose:
+                print(f"File for Ws {fileWs} does not exist. Will calculate Ws.")
 
             if os.path.exists(fileTs):
-                print(f"Loading Ts from {fileTs}")
+                if self.verbose:
+                    print(f"Loading Ts from {fileTs}")
                 self.Ts=self.loadTs(fileTs)
             else:
-                print(f"File for Ts {fileTs} does not exist. Will calculate Ts.")
+                if self.verbose:
+                    print(f"File for Ts {fileTs} does not exist. Will calculate Ts.")
+    
                 if (not os.path.exists(folderRootsNorms)):
                     raise FileNotFoundError(f"Could not find folder {folderRootsNorms} for T roots and norms. Please provide this folder!")
                 
                 self.calculateTs(folderRootsNorms, filenameTs=fileTs)
-                print("Finished calculating Ts")
+    
+                if self.verbose:
+                    print("Finished calculating Ts")
             
-            print("Calculating Ws")
+            if self.verbose:
+                print("Calculating Ws")
+    
             self.calculateWs(filenameWs=fileWs)
-            print("Finished calculating Ts")
 
-        print("Precomputing projected powerspectrum")
+            if self.verbose:
+                print("Finished calculating Ts")
+
+        if self.verbose:
+            print("Precomputing projected powerspectrum")
+    
         self.precompute_pkappa_allTomos()
 
     def readTRootsNorms(self, folderRootsNorms):
+        """
+        Reads the roots and normalization values for T functions from files.
+
+        Parameters
+        ----------
+        folderRootsNorms : str
+            Path to folder containing root and normalization files for T functions.
+        """
         fn_norms=f"{folderRootsNorms}/Normalization_{self.thMin:.2f}-{self.thMax:.2f}.table"
+
+        if self.verbose:
+            print(f"Reading norms from {fn_norms}")
 
         self.Tnorms=readTableFile(fn_norms)
 
         fn_roots=f"{folderRootsNorms}/Root_{self.thMin:.2f}-{self.thMax:.2f}.table"
+        
+        if self.verbose:
+            print(f"Reading roots from {fn_roots}")
 
         self.Troots=readTableFile(fn_roots)
 
 
     def calculateTs(self, folderRootsNorms, filenameTs="None"):
+        """
+        Calculates T functions based on roots and norms and saves them if needed.
 
+        Parameters
+        ----------
+        folderRootsNorms : str
+            Path to folder containing roots and normalization files.
+        filenameTs : str, optional, default="None"
+            File path to save the computed T functions. If "None" Ts are not saved
+        """
         self.readTRootsNorms(folderRootsNorms)
 
         thetas_rad=np.geomspace(self.thMinRad, self.thMaxRad, 10000, dtype=np.longdouble)
@@ -82,6 +162,9 @@ class cosebis:
         self.Ts={}
 
         for n in range(1, self.nMax):
+            if self.verbose:
+                print(f"Calculating T_{n}")
+
             roots=self.Troots[n]
             norm=self.Tnorms[n]
 
@@ -93,29 +176,53 @@ class cosebis:
             self.Ts[n]=CubicSpline(thetas_rad, t)
 
         if filenameTs!="None":
+            if self.verbose:
+                print(f"Saving Ts to {filenameTs}")
             self.saveTs(filenameTs)
 
 
 
     def saveTs(self, filenameTs):
+        """
+        Saves the T function splines to a specified file.
+
+        Parameters
+        ----------
+        filenameTs : str
+            Path to save the T splines.
+        """
         save_splines(self.Ts, filenameTs)
 
     def loadTs(self, filenameTs):
+        """
+        Loads T function splines from a specified file.
+
+        Parameters
+        ----------
+        filenameTs : str
+            Path to load the T splines.
+        """
         self.Ts=load_splines(filenameTs)
 
 
 
     def calculateSingleW(self, ell, n, n_intervals=100):
         """
-        Calculates W_n(ell) = ∫_thetamin^thetamax dtheta T_n(theta) * J0(ell * theta)
-    
-        Parameters:
-        - ell (float): The ell value.
-        - n (int): Order
-        - n_intervals (int, optional): Number of intervals for Gaussian quadrature (for small ell). Defaults to 100
-        
-        Returns:
-        - float: The calculated integral W(ell).
+        Calculates a single W function (filter function) for a given ell and order n.
+
+        Parameters
+        ----------
+        ell : float
+            Ell value at which to evaluate the W function.
+        n : int
+            COSEBI order.
+        n_intervals : int, optional, default=100
+            Number of intervals for Gaussian quadrature.
+
+        Returns
+        -------
+        float
+            Calculated W function value.
         """
 
         # Step 1: Define the integration function for a single interval
@@ -163,13 +270,23 @@ class cosebis:
 
 
     def calculateWs(self, filenameWs="None"):
+        """
+        Calculates and stores W functions for a range of ell values.
 
+        Parameters
+        ----------
+        filenameWs : str, optional, default="None"
+            Path to save the computed W splines.
+        """
 
         ells=np.geomspace(self.ellMin, self.ellMax, 10000)
 
         self.Ws={}
 
         for n in range(1, self.nMax):
+            if self.verbose:
+                print(f"Calculating W_{n}")
+
             ws=np.zeros_like(ells)
 
             for i, ell in enumerate(ells):
@@ -178,14 +295,32 @@ class cosebis:
             self.Ws[n] = CubicSpline(ells, ws)
 
         if filenameWs!="None":
+            if self.verbose:
+                print(f"Saving Ws to {filenameWs}")
             self.saveWs(filenameWs)
 
 
     def saveWs(self, filenameWs):
+        """
+        Saves W function splines to a specified file.
+
+        Parameters
+        ----------
+        filenameWs : str
+            Path to save the W splines.
+        """
         save_splines(self.Ws, filenameWs)
 
 
     def loadWs(self, filenameWs):
+        """
+        Loads W function splines from a specified file.
+
+        Parameters
+        ----------
+        filenameWs : str
+            Path to load the W splines.
+        """
         self.Ws=load_splines(filenameWs)
 
 
@@ -193,11 +328,6 @@ class cosebis:
     def precompute_pkappa_allTomos(self):
         """
         Precomputes the power spectrum (pkappa) on a 1D grid for all unique tomography combinations.
-
-        Parameters
-        ----------
-        ell_range : list, optional, default=[1, 20000]
-            Range of `ell` values for power spectrum grid.
 
         Notes
         -----
@@ -240,12 +370,48 @@ class cosebis:
 
 
     def integrand_En(self, ell, n, tomo1, tomo2):
+        """
+        Computes the integrand for the En COSEBI moment.
+
+        Parameters
+        ----------
+        ell : float
+            Ell value for integration.
+        n : int
+            COSEBI order.
+        tomo1 : int
+            First tomography bin index.
+        tomo2 : int
+            Second tomography bin index.
+
+        Returns
+        -------
+        float
+            Value of the integrand for En.
+        """
         combi=f"{tomo1}-{tomo2}"
         
         return integrand_En_helper(ell, self.pkappas[combi], self.ell_values, self.Ws[n](ell))
 
 
     def En(self, n, tomo1, tomo2):
+        """
+        Computes the nth COSEBI moment (En) for given tomography bins.
+
+        Parameters
+        ----------
+        n : int
+            COSEBI order.
+        tomo1 : int
+            First tomography bin index.
+        tomo2 : int
+            Second tomography bin index.
+
+        Returns
+        -------
+        float
+            Value of the En COSEBI moment.
+        """
         ellLimits=[self.ellMin, self.ellMax]
 
         def integrand_wrapper(ell):
