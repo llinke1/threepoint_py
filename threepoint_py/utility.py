@@ -1,5 +1,10 @@
 # Third-party imports
 import numpy as np
+import os
+import re
+
+import pickle
+from scipy.interpolate import CubicSpline
 
 def derivative_from_samples(x:float, xs:np.array, fs:np.array) -> float:
     '''
@@ -50,3 +55,87 @@ def is_array_linear(x:np.array, atol=1e-8) -> bool:
     Returns True iff the array is linearly spaced
     '''
     return np.isclose(np.all(np.diff(x)-np.diff(x)[0]), 0., atol=atol)
+
+
+
+def readTableFile(filename):
+    """
+    Reads a multi-column file and returns a dictionary with the first column as keys
+    and the remaining columns as numpy array values. Important: We are storing the values as longdouble for the adequate precision!
+    
+    Parameters:
+    - filename (str): The path to the file to read.
+    
+    Returns:
+    - dict: A dictionary where keys are from the first column and values are numpy arrays of remaining columns.
+    """
+    data_dict = {}
+
+    if not os.path.exists(filename):
+        raise FileExistsError(f"{filename} does not exist!")
+    
+    with open(filename, 'r') as file:
+        for line in file:
+            # Split by any whitespace (tab or space)
+            columns = re.split(r'\s+', line.strip())
+            # Ensure there are at least two values (key + at least one value)
+            if len(columns) >= 2:
+                key = int(columns[0])
+                values = np.array(list(map(np.longdouble, columns[1:])))
+                data_dict[key] = values
+            else:
+                # Optionally, log or print a message about the skipped line
+                print(f"Skipping line due to incorrect format: {line.strip()}")
+                
+    return data_dict
+
+
+
+
+
+
+def save_splines(splines_dict, filename):
+    """
+    Save a dictionary of CubicSpline objects to a file.
+    
+    Parameters:
+    - splines_dict (dict): Dictionary where each value is a CubicSpline object.
+    - filename (str): The file path to save the data to.
+    """
+    # Prepare a dictionary to store serializable data
+    serializable_dict = {}
+    for key, spline in splines_dict.items():
+        # Store x and y values, which is enough to reconstruct the spline
+        serializable_dict[key] = {
+            'x': spline.x,
+            'y': spline(spline.x),  # Evaluating spline at its knots to get y values
+        }
+    
+    # Save the dictionary to a file
+    with open(filename, 'wb') as file:
+        pickle.dump(serializable_dict, file)
+
+
+def load_splines(filename):
+    """
+    Load a dictionary of CubicSpline objects from a file.
+    
+    Parameters:
+    - filename (str): The file path to load the data from.
+    
+    Returns:
+    - dict: Dictionary where each value is a restored CubicSpline object.
+    """
+    with open(filename, 'rb') as file:
+        data = pickle.load(file)
+    
+    # Reconstruct the splines from the stored data
+    splines_dict = {}
+    for key, spline_data in data.items():
+        splines_dict[key] = CubicSpline(
+            x=spline_data['x'],
+            y=spline_data['y']
+        )
+    
+    return splines_dict
+
