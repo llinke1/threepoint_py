@@ -30,6 +30,7 @@ def integrand_En_helper(ell, pkappas, ell_values, W):
         The result of the integrand computation.
     """
     pk = custom_interpolate_1d(ell_values, pkappas, ell)
+    print(ell, pk, W)
     return ell * pk * W
 
 class cosebis:
@@ -75,6 +76,7 @@ class cosebis:
         self.ellMax=100*np.pi*self.nMax/self.thMaxRad # Maximum ell
 
         self.limber=limber
+        self.Ntomos = self.limber.Ntomo
 
         self.verbose=verbose
 
@@ -86,7 +88,7 @@ class cosebis:
 
         if os.path.exists(fileWs):
             print(f"Loading Ws from {fileWs}")
-            self.Ws=self.loadWs(fileWs)
+            self.loadWs(fileWs)
         else:
             if self.verbose:
                 print(f"File for Ws {fileWs} does not exist. Will calculate Ws.")
@@ -94,7 +96,7 @@ class cosebis:
             if os.path.exists(fileTs):
                 if self.verbose:
                     print(f"Loading Ts from {fileTs}")
-                self.Ts=self.loadTs(fileTs)
+                self.loadTs(fileTs)
             else:
                 if self.verbose:
                     print(f"File for Ts {fileTs} does not exist. Will calculate Ts.")
@@ -336,7 +338,7 @@ class cosebis:
 
         self.pkappas={}
 
-        self.ell_values = np.logspace(self.ellMin, self.ellMax, 20)  # Logarithmically spaced
+        self.ell_values = np.geomspace(self.ellMin, self.ellMax, 1000)  # Logarithmically spaced
         
         for tomo1 in range(self.Ntomos):
             for tomo2 in range(tomo1, self.Ntomos):
@@ -412,13 +414,11 @@ class cosebis:
         float
             Value of the En COSEBI moment.
         """
-        ellLimits=[self.ellMin, self.ellMax]
-
-        def integrand_wrapper(ell):
-            return self.integrand_En(ell, n, tomo1, tomo2)
+            # Set up the integration range and points for Simpson's rule
+        ell_values = np.geomspace(self.ellMin, self.ellMax, 1000)  # 1000 points for accuracy
+        integrand_values = [self.integrand_En(ell, n, tomo1, tomo2) for ell in ell_values]
         
-        opts={'epsrel':epsrel, 'limit':15}
-
-        result, error = integrate.nquad(integrand_wrapper, [ellLimits], opts=opts)
-
+        # Perform integration using Simpson's rule
+        result = integrate.simpson(integrand_values, x=ell_values)
+        
         return result
