@@ -493,6 +493,10 @@ class limber:
         else:
             pass
         
+        
+        if(prefactor==0):
+            return np.zeros_like(ell1)
+        
         f_K=self.cosmo.fk(z)
         result = prefactor*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
         return result
@@ -678,6 +682,9 @@ class limber:
             prefactor+=self.prefactor_pii(z, ell, tomo1, tomo2)
         else:
             pass
+        
+        if(prefactor==0):
+            return np.zeros_like(ell)
         
         f_K=self.cosmo.fk(z)
         ell_over_f_K = ell / f_K
