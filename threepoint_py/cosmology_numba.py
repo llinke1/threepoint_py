@@ -582,7 +582,6 @@ def calc_r_sigma_(D1, h, OmC, OmM, OmB, norm_P, nS, sigma8, eps=1e-4):
 
 
 
-
 class cosmology_numba:
     """
     A class to handle cosmological calculations including power spectrum and bispectrum

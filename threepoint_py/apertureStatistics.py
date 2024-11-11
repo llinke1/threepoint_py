@@ -3,6 +3,7 @@ import numpy as np
 from scipy import integrate
 from numba import njit
 from .constants import *
+from tqdm import tqdm  # For progress bars
 
 @njit
 def custom_interpolate(ell1_values, ell2_values, phi_values, bkappa_grid, ell1, ell2, phi):
@@ -216,7 +217,7 @@ def integrand_Map2_helper(ell, theta, pkappas, ell_values):
     # Interpolate bkappa
     pk = custom_interpolate_1d(ell_values, pkappas, ell)    
 
-    return ell **2 * pk * uHat(ell * theta) **2
+    return ell * pk * uHat(ell * theta) **2
 
 
 
@@ -310,7 +311,7 @@ class apertureStatistics:
 
         for tomo1 in range(self.Ntomos):
             for tomo2 in range(tomo1, self.Ntomos):
-                for tomo3 in range(tomo2, self.Ntomos):
+                for tomo3 in tqdm(range(tomo2, self.Ntomos), desc=f"preparing tomo {tomo1}-{tomo2}"):
                     combi=f"{tomo1}-{tomo2}-{tomo3}"
 
                     self.bkappas[combi]=self.precompute_bkappa(self.ell1_values, self.ell2_values, self.phi_values, tomo1, tomo2, tomo3)
@@ -437,7 +438,7 @@ class apertureStatistics:
         self.ell_values = np.logspace(np.log10(ell_range[0]), np.log10(ell_range[1]), 20)  # Logarithmically spaced
         
         for tomo1 in range(self.Ntomos):
-            for tomo2 in range(tomo1, self.Ntomos):
+            for tomo2 in tqdm(range(tomo1, self.Ntomos), desc=f"preparing tomo {tomo1}"):
                 combi=f"{tomo1}-{tomo2}"
 
                 self.pkappas[combi]=self.precompute_pkappa(self.ell_values, tomo1, tomo2)
@@ -507,7 +508,7 @@ class apertureStatistics:
         result, error = integrate.nquad(integrand_wrapper, [ell_limits], opts=opts)
 
         # Prefactor
-        prefactor = 1. / 4 / np.pi**2
+        prefactor = 1. / 2 / np.pi
 
         return result * prefactor
     
