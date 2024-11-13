@@ -36,6 +36,8 @@ class limber:
             self,
             cosmo,
             nzs,
+            zmins,
+            zmaxs,
             AIA=None,
             eta=0.0
     ):
@@ -50,7 +52,11 @@ class limber:
             functions in a given cosmology.
         nzs : array
             2D array containing redshift values and the redshift distributions 
-            for each tomographic bin.
+            for each tomographic bin. Column 0: z, Column 1+i: n(z) for tomo bin i
+        zmins: array
+            array containing lower borders of tomo bins
+        zmaxs: array
+            array containing upper borders of tomo bins
         AIA : float, optional
             Amplitude of the intrinsic alignment model (default is None).
         eta : float, optional
@@ -60,11 +66,21 @@ class limber:
 
         self.Ntomo=len(nzs)-1
 
+        self.zmins=zmins
+        self.zmaxs=zmaxs
+
+        # Overall z borders
+        self.zmax=np.max(zmaxs)
+        self.zmin=np.min(zmins)
+
+
+
         self.gs=self.calculateGs(nzs)
         self.ps=self.calculatePs(nzs)
 
-        self.zmax=nzs[0, -1]
-        self.zmin=nzs[0, 0]
+        # self.zmax=nzs[0, -1]
+        # self.zmin=nzs[0, 0]
+
 
         self.AIA=AIA
         self.eta=eta
@@ -273,7 +289,7 @@ class limber:
         float
             Integrated b_kappa value.
         """
-        return integrate.quad(self.integrand_bkappa, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
+        return integrate.quad(self.integrand_bkappa, self.zmin, zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
 
     def bggi(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         """
