@@ -118,7 +118,7 @@ class cosmopower_NN(tf.keras.Model):
               self.betas[i].assign(self.betas_[i])
 
         # optimizer
-        self.optimizer = optimizer or tf.keras.optimizers.legacy.Adam()
+        self.optimizer = optimizer or tf.keras.optimizers.Adam()
         self.verbose= verbose
 
         # print initialization info, if verbose
