@@ -3,9 +3,7 @@ import numpy as np
 from scipy.interpolate import interp1d
 import scipy.integrate as integrate
 from .constants import *
-
 import warnings
-
 
 class limber:
     """
@@ -692,44 +690,69 @@ class limber:
         return result
     
 
-    def powerspectrum_projected(self, ell, tomo1, tomo2):
-        """
-        Integrates the projected power spectrum over redshift
+    # OLD VERSION USING SIMPSON INTEGRATION
+    # def powerspectrum_projected(self, ell, tomo1, tomo2):
+    #     """
+    #     Integrates the projected power spectrum over redshift
 
-        Parameters:
-        ----------
-        z : float
-            Redshift.
-        ell : float
-            Multipole moment.
-        tomo1, tomo2 : int
-            Indices of the tomographic bins.
+    #     Parameters:
+    #     ----------
+    #     z : float
+    #         Redshift.
+    #     ell : float
+    #         Multipole moment.
+    #     tomo1, tomo2 : int
+    #         Indices of the tomographic bins.
 
-        Returns:
-        -------
-        float
-            total power spectrum.
-        """
-        z_points=64
-        previous_result = None
-        epsrel=1e-2
-        # Vectorized simpson integration
-        while True:
-            z_values = np.linspace(self.zmin, self.zmax, z_points)
-            integrand_values = np.array([
-                self.integrand_projected_powerspectrum(z, ell, tomo1, tomo2)
-                for z in z_values
-            ])
-            current_result = integrate.simpson(integrand_values, x=z_values, axis=0)
+    #     Returns:
+    #     -------
+    #     float
+    #         total power spectrum.
+    #     """
+    #     z_points=64
+    #     previous_result = None
+    #     epsrel=1e-2
+    #     it=0
+    #     # Vectorized simpson integration
+    #     while True:
+    #         #print(f"Limber integration on iteration {it}")
+    #         z_values = np.linspace(self.zmin, self.zmax, z_points)
+    #         integrand_values = np.array([
+    #             self.integrand_projected_powerspectrum(z, ell, tomo1, tomo2)
+    #             for z in z_values
+    #         ])
+    #         current_result = integrate.simpson(integrand_values, x=z_values, axis=0)
             
-            mask=(current_result!=0)
+    #         mask=(current_result!=0)
 
-            # Check for convergence if we have a previous result
-            if previous_result is not None and np.all(np.abs(current_result[mask] - previous_result[mask])/current_result[mask] < epsrel):
-                break
+    #         # Check for convergence if we have a previous result
+    #         if previous_result is not None and np.all(np.abs(current_result[mask] - previous_result[mask])/current_result[mask] < epsrel):
+    #             break
             
-            # Update and double the number of points for the next loop
-            previous_result = current_result
-            z_points *= 2
+    #         # Update and double the number of points for the next loop
+    #         previous_result = current_result
+    #         z_points *= 2
+    #         it+=1
 
-        return current_result
+    #     return current_result
+
+
+    # FASTER VERSION WITH QUAD
+    # I tried parallelizing this, but could not find a way to make it work.
+    def powerspectrum_projected(self, ell_array, tomo1, tomo2):
+        results = []
+        ell_array=np.atleast_1d(ell_array)
+        for ell in ell_array:
+            result=self.powerspectrum_projected_one_ell(ell, tomo1, tomo2)
+            results.append(result)
+        return np.array(results)
+
+
+    def powerspectrum_projected_one_ell(self, ell, tomo1, tomo2):
+        def integrand(z):
+            return self.integrand_projected_powerspectrum(z, ell, tomo1, tomo2)
+        result, _ = integrate.quad(integrand, self.zmin, self.zmax, epsrel=1e-2)
+
+        return result
+    
+
