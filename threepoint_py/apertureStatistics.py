@@ -303,7 +303,7 @@ class apertureStatistics:
             return self.integrand_Map3(ell1, ell2, phi, theta1, theta2, theta3, tomo1, tomo2, tomo3)
         
         # Integration options
-        opts = {'epsrel': epsrel, 'limit': 15}
+        opts = {'epsrel': Map3_epsrel, 'limit': 15}
 
         # Perform the integration
         result, error = integrate.nquad(integrand_wrapper, [ell1_limits, ell2_limits, phi_limits], opts=opts)
@@ -411,7 +411,7 @@ class apertureStatistics:
             return self.integrand_Map2(ell, theta, tomo1, tomo2)
         
         # Integration options
-        opts = {'epsrel': epsrel, 'limit': 15}
+        opts = {'epsrel': Map2_epsrel, 'limit': 15}
 
         # Perform the integration
         result, error = integrate.nquad(integrand_wrapper, [ell_limits], opts=opts)
