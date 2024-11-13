@@ -283,7 +283,7 @@ class limber:
         float
             Integrated b_kappa value.
         """
-        return integrate.quad(self.integrand_bkappa, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
+        return integrate.quad(self.integrand_bkappa, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=b_proj_epsrel)[0]
 
     def bggi(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         """
@@ -303,7 +303,7 @@ class limber:
         float
             Integrated b_kappa value.
         """
-        return integrate.quad(self.integrand_bggi, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
+        return integrate.quad(self.integrand_bggi, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=b_proj_epsrel)[0]
 
     def bgii(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         """
@@ -323,7 +323,7 @@ class limber:
         float
             Integrated b_kappa value.
         """
-        return integrate.quad(self.integrand_bgii, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
+        return integrate.quad(self.integrand_bgii, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=b_proj_epsrel)[0]
 
     def biii(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         """
@@ -343,7 +343,7 @@ class limber:
         float
             Integrated b_kappa value.
         """
-        return integrate.quad(self.integrand_biii, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
+        return integrate.quad(self.integrand_biii, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=b_proj_epsrel)[0]
 
 
   
@@ -528,7 +528,7 @@ class limber:
         float
             Projected bispectrum value.
         """
-        return integrate.quad(self.integrand_projected, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
+        return integrate.quad(self.integrand_projected, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=b_proj_epsrel)[0]
         
         
 
@@ -721,7 +721,6 @@ class limber:
     #     """
     #     z_points=64
     #     previous_result = None
-    #     epsrel=1e-2
     #     it=0
     #     # Vectorized simpson integration
     #     while True:
@@ -736,7 +735,7 @@ class limber:
     #         mask=(current_result!=0)
 
     #         # Check for convergence if we have a previous result
-    #         if previous_result is not None and np.all(np.abs(current_result[mask] - previous_result[mask])/current_result[mask] < epsrel):
+    #         if previous_result is not None and np.all(np.abs(current_result[mask] - previous_result[mask])/current_result[mask] < p_proj_epsrel):
     #             break
             
     #         # Update and double the number of points for the next loop
@@ -761,7 +760,7 @@ class limber:
     def powerspectrum_projected_one_ell(self, ell, tomo1, tomo2):
         def integrand(z):
             return self.integrand_projected_powerspectrum(z, ell, tomo1, tomo2)
-        result, _ = integrate.quad(integrand, self.zmin, self.zmax, epsrel=1e-2)
+        result, _ = integrate.quad(integrand, self.zmin, self.zmax, epsrel=p_proj_epsrel)
 
         return result
     
