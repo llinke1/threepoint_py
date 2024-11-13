@@ -36,8 +36,6 @@ class limber:
             self,
             cosmo,
             nzs,
-            zmins,
-            zmaxs,
             AIA=None,
             eta=0.0
     ):
@@ -66,20 +64,11 @@ class limber:
 
         self.Ntomo=len(nzs)-1
 
-        self.zmins=zmins
-        self.zmaxs=zmaxs
-
-        # Overall z borders
-        self.zmax=np.max(zmaxs)
-        self.zmin=np.min(zmins)
-
-
-
         self.gs=self.calculateGs(nzs)
         self.ps=self.calculatePs(nzs)
 
-        # self.zmax=nzs[0, -1]
-        # self.zmin=nzs[0, 0]
+        self.zmax=nzs[0, -1]
+        self.zmin=nzs[0, 0]
 
 
         self.AIA=AIA
@@ -124,6 +113,7 @@ class limber:
 
                 g_array[j] = trapezoidal_sum * dz    
             
+            g_array=np.nan_to_num(g_array) # Replace nans with zero. This happens for z=0.
             gs.append(interp1d(zs, g_array, fill_value=(0,0), bounds_error=False))
         return gs
     
@@ -289,7 +279,7 @@ class limber:
         float
             Integrated b_kappa value.
         """
-        return integrate.quad(self.integrand_bkappa, self.zmin, zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
+        return integrate.quad(self.integrand_bkappa, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=epsrel)[0]
 
     def bggi(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         """
