@@ -48,9 +48,8 @@ class limber:
         cosmo : object
             An object with methods for calculating distance and growth 
             functions in a given cosmology.
-        nzs : array
-            2D array containing redshift values and the redshift distributions 
-            for each tomographic bin.
+        nzs : list
+            list of [z, nz] arrays, 1 element per tomo bin
         AIA : float, optional
             Amplitude of the intrinsic alignment model (default is None).
         eta : float, optional
@@ -58,59 +57,20 @@ class limber:
         """
         self.cosmo=cosmo
 
-        self.Ntomo=len(nzs)-1
+        self.Ntomo=len(nzs)
 
-        self.gs=self.calculateGs(nzs)
+        # Initialize zmin and zmax by checking minimum and maximum values across all nzs entries
+        self.zmin = min(np.min(nzs[i][0]) for i in range(self.Ntomo))
+        self.zmax = max(np.max(nzs[i][0]) for i in range(self.Ntomo))
+
+        # Get interpolated nzs
         self.ps=self.calculatePs(nzs)
 
-        self.zmax=nzs[0, -1]
-        self.zmin=nzs[0, 0]
+        # Get interpolated gs
+        self.gs=self.calculateGs()
 
         self.AIA=AIA
         self.eta=eta
-
-
-    def calculateGs(self, nzs):
-        """
-        Computes the lensing efficiency functions for each tomographic bin.
-
-        Parameters:
-        ----------
-        nzs : array
-            2D array of redshift values and distributions for each tomographic 
-            bin.
-
-        Returns:
-        -------
-        gs : list of function
-            List of interpolating functions for g(z) in each tomographic bin.
-        """
-        zs=nzs[0]
-        n_redshift_bins=len(zs)
-        dz=(zs[-1]-zs[0])/n_redshift_bins
-
-        f_K_array=self.cosmo.fk(zs)
-        f_K_array_inv=1.0/f_K_array
-
-        gs=[]
-
-        for i in range(self.Ntomo):
-            nz=nzs[i+1]
-            norm=np.sum(nz)*dz
-            nz/=norm
-            g_array=np.zeros(n_redshift_bins)
-            for j in range(n_redshift_bins):
-                f_K_diff = f_K_array[j:] - f_K_array[j]
-                nz_znow = nz[j:]
-
-                integrand = nz_znow * f_K_diff * f_K_array_inv[j:]
-                trapezoidal_sum = np.sum(integrand) - 0.5 * (integrand[0] + integrand[-1])
-
-                g_array[j] = trapezoidal_sum * dz    
-            
-            gs.append(interp1d(zs, g_array, fill_value=(0,0), bounds_error=False))
-        return gs
-    
 
     def calculatePs(self, nzs):
         """
@@ -128,17 +88,67 @@ class limber:
         ps : list of function
             List of interpolating functions for p(z) in each tomographic bin.
         """
-        zs=nzs[0]
-        n_redshift_bins=len(zs)
-        dz=(zs[-1]-zs[0])/n_redshift_bins
-
         ps=[]
         for i in range(self.Ntomo):
-            nz=nzs[i+1]
+            zs=nzs[i][0]
+            n_redshift_bins=len(zs)
+            dz=(zs[-1]-zs[0])/n_redshift_bins
+
+
+            nz=nzs[i][1]
+
             norm=np.sum(nz)*dz
             nz/=norm
             ps.append(interp1d(zs, nz, fill_value=(0,0), bounds_error=False))
         return ps
+
+
+    def calculateGs(self):
+        """
+        Computes the lensing efficiency functions for each tomographic bin.
+        
+        Warning:
+        -------
+        Requires self.ps to be calculated. 
+
+        Returns:
+        -------
+        gs : list of function
+            List of interpolating functions for g(z) in each tomographic bin.
+        """
+#        zs=nzs[0]
+        if not hasattr(self, 'ps'):
+            raise AttributeError("Cannot compute Gs because Ps have not yet been computed. Call calculatePs first!")
+
+        n_redshift_bins=256 #len(zs)
+        zs=np.linspace(self.zmin, self.zmax, n_redshift_bins)
+        dz=(zs[-1]-zs[0])/n_redshift_bins
+
+        f_K_array=self.cosmo.fk(zs)
+        f_K_array_inv=1.0/f_K_array
+
+        gs=[]
+
+        for i in range(self.Ntomo):
+            # nz=nzs[i+1]
+            # norm=np.sum(nz)*dz
+            # nz/=norm
+            nz=self.ps[i](zs)
+            g_array=np.zeros(n_redshift_bins)
+            for j in range(n_redshift_bins):
+                f_K_diff = f_K_array[j:] - f_K_array[j]
+                nz_znow = nz[j:]
+
+                integrand = nz_znow * f_K_diff * f_K_array_inv[j:]
+                trapezoidal_sum = np.sum(integrand) - 0.5 * (integrand[0] + integrand[-1])
+
+                g_array[j] = trapezoidal_sum * dz    
+            
+            g_array=np.nan_to_num(g_array) # Replace nans with zero. This happens for z=0.
+            gs.append(interp1d(zs, g_array, fill_value=(0,0), bounds_error=False))
+        return gs
+    
+
 
 
     def integrand_bkappa(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
