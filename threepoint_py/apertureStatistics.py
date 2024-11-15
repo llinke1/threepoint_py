@@ -148,7 +148,7 @@ class apertureStatistics:
         Grid values used for power spectrum interpolation.
     """
 
-    def __init__(self, limber, precomputeBispectra=True, precomputePowerspectra=True) -> None:
+    def __init__(self, limber, b1=1, b2=1, b=1, precomputeBispectra=True, precomputePowerspectra=True, precomputeBGGg=False, precomputeBGgg=False) -> None:
         """
         Initializes apertureStatistics, setting up tomography bin configurations and 
         optionally precomputing bispectrum and power spectrum grids.
@@ -176,6 +176,16 @@ class apertureStatistics:
 
             self.precompute_pkappa_allTomos()
             print("Finished precomputing powerspectrum")
+
+        if precomputeBGGg:
+             self.b1=b1
+             self.b2=b2
+             self.precompute_bGGg_allTomos()
+
+        if precomputeBGgg:
+             self.b=b
+             self.precompute_bGgg_allTomos()
+
 
 
     def precompute_bkappa_allTomos(self, ell1_range=[1, 20000], ell2_range=[1, 20000], phi_range=[0, 2*np.pi]):
@@ -246,6 +256,141 @@ class apertureStatistics:
         return bkappa_grid
     
 
+    def precompute_bGGg_allTomos(self, ell1_range=[1, 20000], ell2_range=[1, 20000], phi_range=[0, 2*np.pi]):
+        """
+        Precomputes the galaxy-galaxy-shear bispectrum (bGGg) on a 3D grid for all unique tomography combinations.
+
+        Parameters
+        ----------
+        ell1_range : list, optional, default=[1, 20000]
+            Range of `ell1` values for bispectrum grid.
+        ell2_range : list, optional, default=[1, 20000]
+            Range of `ell2` values for bispectrum grid.
+        phi_range : list, optional, default=[0, 2*np.pi]
+            Range of `phi` values for bispectrum grid. In radians.
+
+        Notes
+        -----
+        Saves the computed `bGGg` grids in the `bGGg` dictionary, keyed by tomography combination.
+        """
+
+        self.bGGg={}
+
+        self.ell1_values = np.logspace(np.log10(ell1_range[0]), np.log10(ell1_range[1]), 20)  # Logarithmically spaced
+        self.ell2_values = np.logspace(np.log10(ell2_range[0]), np.log10(ell2_range[1]), 20)  # Logarithmically spaced
+        self.phi_values = np.linspace(*phi_range, 20)  # Linearly spaced
+
+
+        for tomo1 in range(self.Ntomos):
+            for tomo2 in range(tomo1, self.Ntomos):
+                for tomo3 in tqdm(range(tomo2, self.Ntomos), desc=f"preparing tomo {tomo1}-{tomo2}"):
+                    combi=f"{tomo1}-{tomo2}-{tomo3}"
+
+                    self.bGGg[combi]=self.precompute_bGGg(self.ell1_values, self.ell2_values, self.phi_values, tomo1, tomo2, tomo3)
+
+
+
+    def precompute_bGGg(self, ell1_values, ell2_values, phi_values, tomo1, tomo2, tomo3):
+        """
+        Computes the bispectrum grid for a specific tomography combination.
+
+        Parameters
+        ----------
+        ell1_values : numpy.ndarray
+            1D array of `ell1` values for the grid.
+        ell2_values : numpy.ndarray
+            1D array of `ell2` values for the grid.
+        phi_values : numpy.ndarray
+            1D array of `phi` values for the grid. In radians.
+        tomo1, tomo2, tomo3 : int
+            Tomography bin indices.
+
+        Returns
+        -------
+        numpy.ndarray
+            3D array of computed `bkappa` values for the specified tomography combination.
+        """
+
+
+        # Compute bkappa values on the grid
+        bGGg_grid = np.zeros((len(ell1_values), len(ell2_values), len(phi_values)))
+        for i, ell1 in enumerate(ell1_values):
+            for j, ell2 in enumerate(ell2_values):
+                for k, phi in enumerate(phi_values):
+                    ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
+                    bGGg_grid[i, j, k] = self.limber.bGGg(ell1, ell2, ell3, self.b1, self.b2, tomo1, tomo2, tomo3)
+
+
+        # Create an interpolator
+        return bGGg_grid
+
+    def precompute_bGgg_allTomos(self, ell1_range=[1, 20000], ell2_range=[1, 20000], phi_range=[0, 2*np.pi]):
+        """
+        Precomputes the galaxy-galaxy-shear bispectrum (bGGg) on a 3D grid for all unique tomography combinations.
+
+        Parameters
+        ----------
+        ell1_range : list, optional, default=[1, 20000]
+            Range of `ell1` values for bispectrum grid.
+        ell2_range : list, optional, default=[1, 20000]
+            Range of `ell2` values for bispectrum grid.
+        phi_range : list, optional, default=[0, 2*np.pi]
+            Range of `phi` values for bispectrum grid. In radians.
+
+        Notes
+        -----
+        Saves the computed `bGGg` grids in the `bGGg` dictionary, keyed by tomography combination.
+        """
+
+        self.bGgg={}
+
+        self.ell1_values = np.logspace(np.log10(ell1_range[0]), np.log10(ell1_range[1]), 20)  # Logarithmically spaced
+        self.ell2_values = np.logspace(np.log10(ell2_range[0]), np.log10(ell2_range[1]), 20)  # Logarithmically spaced
+        self.phi_values = np.linspace(*phi_range, 20)  # Linearly spaced
+
+
+        for tomo1 in range(self.Ntomos):
+            for tomo2 in range(tomo1, self.Ntomos):
+                for tomo3 in tqdm(range(tomo2, self.Ntomos), desc=f"preparing tomo {tomo1}-{tomo2}"):
+                    combi=f"{tomo1}-{tomo2}-{tomo3}"
+
+                    self.bGgg[combi]=self.precompute_bGgg(self.ell1_values, self.ell2_values, self.phi_values, tomo1, tomo2, tomo3)
+
+    def precompute_bGgg(self, ell1_values, ell2_values, phi_values, tomo1, tomo2, tomo3):
+        """
+        Computes the bispectrum grid for a specific tomography combination.
+
+        Parameters
+        ----------
+        ell1_values : numpy.ndarray
+            1D array of `ell1` values for the grid.
+        ell2_values : numpy.ndarray
+            1D array of `ell2` values for the grid.
+        phi_values : numpy.ndarray
+            1D array of `phi` values for the grid. In radians.
+        tomo1, tomo2, tomo3 : int
+            Tomography bin indices.
+
+        Returns
+        -------
+        numpy.ndarray
+            3D array of computed `bkappa` values for the specified tomography combination.
+        """
+
+
+        # Compute bkappa values on the grid
+        bGgg_grid = np.zeros((len(ell1_values), len(ell2_values), len(phi_values)))
+        for i, ell1 in enumerate(ell1_values):
+            for j, ell2 in enumerate(ell2_values):
+                for k, phi in enumerate(phi_values):
+                    ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
+                    bGgg_grid[i, j, k] = self.limber.bGgg(ell1, ell2, ell3, self.b, tomo1, tomo2, tomo3)
+
+
+        # Create an interpolator
+        return bGgg_grid
+
+
     def integrand_Map3(self, ell1, ell2, phi, theta1, theta2, theta3, tomo1, tomo2, tomo3):
         """
         Calculates the integrand for the third-order aperture mass (Map3) statistic.
@@ -301,6 +446,180 @@ class apertureStatistics:
         # Wrapper function to pass the additional parameters
         def integrand_wrapper(ell1, ell2, phi):
             return self.integrand_Map3(ell1, ell2, phi, theta1, theta2, theta3, tomo1, tomo2, tomo3)
+        
+        # Integration options
+        opts = {'epsrel': Map3_epsrel, 'limit': 15}
+
+        # Perform the integration
+        result, error = integrate.nquad(integrand_wrapper, [ell1_limits, ell2_limits, phi_limits], opts=opts)
+
+        # Prefactor
+        prefactor = 1. / 8 / np.pi**3
+
+        return result * prefactor
+    
+
+    def NapMapMap(self, theta1, theta2, theta3, b, tomo1=0, tomo2=0, tomo3=0):
+        """
+        Computes the  <Nap Map Map> statistic by integrating the bispectrum assuming a linear galaxy bias.
+
+        Parameters
+        ----------
+        theta1, theta2, theta3 : float
+            Aperture radii in radians.
+        b : float
+            Linear galaxy bias
+        tomo1, tomo2, tomo3 : int, optional
+            Tomography bin indices, default is 0.
+
+        Returns
+        -------
+        float
+            Computed value of the <Nap Map Map> statistic for the specified apertures and tomography bins.
+        """
+
+        # Define the integration limits
+        lMax = 10. / np.min([theta1, theta2, theta3])
+        ell1_limits = [1, lMax]
+        ell2_limits = [1, lMax]
+        phi_limits = [0, 2 * np.pi]
+
+        # Wrapper function to pass the additional parameters
+        def integrand_wrapper(ell1, ell2, phi):
+            return self.integrand_NapMapMap(ell1, ell2, phi, theta1, theta2, theta3, b, tomo1, tomo2, tomo3)
+        
+        # Integration options
+        opts = {'epsrel': Map3_epsrel, 'limit': 15}
+
+        # Perform the integration
+        result, error = integrate.nquad(integrand_wrapper, [ell1_limits, ell2_limits, phi_limits], opts=opts)
+
+        # Prefactor
+        prefactor = 1. / 8 / np.pi**3 * b
+
+        return result * prefactor
+    
+    def integrand_NapNapMap(self, ell1, ell2, phi, theta1, theta2, theta3, tomo1, tomo2, tomo3):
+        """
+        Calculates the integrand for the <NNM> statistic.
+
+        Parameters
+        ----------
+        ell1 : float
+            First angular frequency.
+        ell2 : float
+            Second angular frequency.
+        phi : float
+            Angle between `ell1` and `ell2`. In Radians.
+        theta1, theta2, theta3 : float
+            Aperture radii.
+        tomo1, tomo2, tomo3 : int
+            Tomography bin indices.
+
+        Returns
+        -------
+        float
+            The value of the NNM integrand at the specified inputs.
+        """
+
+        combi=f"{tomo1}-{tomo2}-{tomo3}"
+
+        return integrand_Map3_helper(ell1, ell2, phi, theta1, theta2, theta3, self.bGGg[combi], 
+                                     self.ell1_values, self.ell2_values, self.phi_values)
+    
+    def NapNapMap(self, theta1, theta2, theta3, tomo1=0, tomo2=0, tomo3=0):
+        """
+        Computes the  <Nap Nap Map> statistic by integrating the bispectrum assuming a linear galaxy bias.
+
+        Parameters
+        ----------
+        theta1, theta2, theta3 : float
+            Aperture radii in radians.
+        tomo1, tomo2, tomo3 : int, optional
+            Tomography bin indices, default is 0.
+
+        Returns
+        -------
+        float
+            Computed value of the <Nap Nap Map> statistic for the specified apertures and tomography bins.
+        """
+
+        # Define the integration limits
+        lMax = 10. / np.min([theta1, theta2, theta3])
+        ell1_limits = [1, lMax]
+        ell2_limits = [1, lMax]
+        phi_limits = [0, 2 * np.pi]
+
+        # Wrapper function to pass the additional parameters
+        def integrand_wrapper(ell1, ell2, phi):
+            return self.integrand_NapNapMap(ell1, ell2, phi, theta1, theta2, theta3, tomo1, tomo2, tomo3)
+        
+        # Integration options
+        opts = {'epsrel': Map3_epsrel, 'limit': 15}
+
+        # Perform the integration
+        result, error = integrate.nquad(integrand_wrapper, [ell1_limits, ell2_limits, phi_limits], opts=opts)
+
+        # Prefactor
+        prefactor = 1. / 8 / np.pi**3
+
+        return result * prefactor
+    
+
+    def integrand_NapMapMap(self, ell1, ell2, phi, theta1, theta2, theta3, tomo1, tomo2, tomo3):
+        """
+        Calculates the integrand for the <NNM> statistic.
+
+        Parameters
+        ----------
+        ell1 : float
+            First angular frequency.
+        ell2 : float
+            Second angular frequency.
+        phi : float
+            Angle between `ell1` and `ell2`. In Radians.
+        theta1, theta2, theta3 : float
+            Aperture radii.
+        tomo1, tomo2, tomo3 : int
+            Tomography bin indices.
+
+        Returns
+        -------
+        float
+            The value of the NNM integrand at the specified inputs.
+        """
+
+        combi=f"{tomo1}-{tomo2}-{tomo3}"
+
+        return integrand_Map3_helper(ell1, ell2, phi, theta1, theta2, theta3, self.bGgg[combi], 
+                                     self.ell1_values, self.ell2_values, self.phi_values)
+    
+    def NapMapMap(self, theta1, theta2, theta3, tomo1=0, tomo2=0, tomo3=0):
+        """
+        Computes the  <Nap Map Map> statistic by integrating the bispectrum assuming a linear galaxy bias.
+
+        Parameters
+        ----------
+        theta1, theta2, theta3 : float
+            Aperture radii in radians.
+        tomo1, tomo2, tomo3 : int, optional
+            Tomography bin indices, default is 0.
+
+        Returns
+        -------
+        float
+            Computed value of the <Nap Map Map> statistic for the specified apertures and tomography bins.
+        """
+
+        # Define the integration limits
+        lMax = 10. / np.min([theta1, theta2, theta3])
+        ell1_limits = [1, lMax]
+        ell2_limits = [1, lMax]
+        phi_limits = [0, 2 * np.pi]
+
+        # Wrapper function to pass the additional parameters
+        def integrand_wrapper(ell1, ell2, phi):
+            return self.integrand_NapMapMap(ell1, ell2, phi, theta1, theta2, theta3, tomo1, tomo2, tomo3)
         
         # Integration options
         opts = {'epsrel': Map3_epsrel, 'limit': 15}
