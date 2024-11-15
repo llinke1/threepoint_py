@@ -261,9 +261,61 @@ class limber:
         return prefactor*bispec
 
     
+    def integrand_bGGg(self, z, ell1, ell2, ell3, b1, b2, tomo1, tomo2, tomo3):
+        """
+        Calculates the integrand for the bispectrum of galaxy1, galaxy2 and shear assuming linear bias
+
+        Parameters:
+        ----------
+        z : float
+            Redshift at which the integrand is evaluated.
+        ell1, ell2, ell3 : float
+            Multipole moments for the three sides of the bispectrum triangle.
+        b1, b2: float
+            Linear galaxy bias
+        tomo1, tomo2, tomo3 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Value of the integrand for b_GGg at the given redshift.
+        """
+        prefactor=self.prefactor_bGGg(z, ell1, ell2, ell3, b1, b2, tomo1, tomo2, tomo3)
+
+        f_K=self.cosmo.fk(z)
+
+        bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
+
+        return prefactor*bispec
     
-    
-    
+    def integrand_bGgg(self, z, ell1, ell2, ell3, b, tomo1, tomo2, tomo3):
+        """
+        Calculates the integrand for the bispectrum of galaxy, shear1 and shear2 assuming linear bias
+
+        Parameters:
+        ----------
+        z : float
+            Redshift at which the integrand is evaluated.
+        ell1, ell2, ell3 : float
+            Multipole moments for the three sides of the bispectrum triangle.
+        b: float
+            Linear galaxy bias
+        tomo1, tomo2, tomo3 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Value of the integrand for b_Ggg at the given redshift.
+        """
+        prefactor=self.prefactor_bGgg(z, ell1, ell2, ell3, b, tomo1, tomo2, tomo3)
+
+        f_K=self.cosmo.fk(z)
+
+        bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
+
+        return prefactor*bispec
 
     def bkappa(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         """
@@ -346,8 +398,51 @@ class limber:
         return integrate.quad(self.integrand_biii, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=b_proj_epsrel)[0]
 
 
-  
+    def bGGg(self, ell1, ell2, ell3, b1, b2, tomo1, tomo2, tomo3):
+        """
+        Integrates the galaxy-galaxy-shear bispectrum over redshift.
+
+        Parameters:
+        ----------
+        z : float
+            Redshift at which the integrand is evaluated.
+        ell1, ell2, ell3 : float
+            Multipole moments for the three sides of the bispectrum triangle.
+        b1, b2 : float
+            linear galaxy bias
+        tomo1, tomo2, tomo3 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Integrated b_GGg value.
+        """
+        return integrate.quad(self.integrand_bGGg, self.zmin, self.zmax, args=(ell1, ell2, ell3, b1, b2, tomo1, tomo2, tomo3), epsrel=b_proj_epsrel)[0]
+
     
+    def bGgg(self, ell1, ell2, ell3, b, tomo1, tomo2, tomo3):
+        """
+        Integrates the galaxy-shear-shear bispectrum over redshift.
+
+        Parameters:
+        ----------
+        z : float
+            Redshift at which the integrand is evaluated.
+        ell1, ell2, ell3 : float
+            Multipole moments for the three sides of the bispectrum triangle.
+        b: float
+            linear galaxy bias
+        tomo1, tomo2, tomo3 : int
+            Indices of the tomographic bins.
+
+        Returns:
+        -------
+        float
+            Integrated b_Ggg value.
+        """
+        return integrate.quad(self.integrand_bGgg, self.zmin, self.zmax, args=(ell1, ell2, ell3, b,  tomo1, tomo2, tomo3), epsrel=b_proj_epsrel)[0]
+
         
     def prefactor_bkappa(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         if z<1e-7:
@@ -464,7 +559,50 @@ class limber:
 
         return pre1*pre2*pre3/f_K/dchi_dz**2*fIA*fIA*fIA
     
+    def prefactor_bGGg(self, z, ell1, ell2, ell3, b1, b2, tomo1, tomo2, tomo3):
+        if z<1e-7:
+            return 0
+        
+        if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
+            return 0
+        
+        if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
+            raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
+        
+        p1=self.ps[tomo1](z)
+        p2=self.ps[tomo2](z)
+        g3=self.gs[tomo3](z)
+        f_K=self.cosmo.fk(z)
+        dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
+
+        pre1= b1*p1/f_K
+        pre2= b2*p2/f_K
+        pre3= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g3
+
+        return pre1*pre2*pre3/f_K/dchi_dz
+
     
+    def prefactor_bGgg(self, z, ell1, ell2, ell3, b, tomo1, tomo2, tomo3):
+        if z<1e-7:
+            return 0
+        
+        if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
+            return 0
+        
+        if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
+            raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
+        
+        p1=self.ps[tomo1](z)
+        g2=self.gs[tomo2](z)
+        g3=self.gs[tomo3](z)
+        f_K=self.cosmo.fk(z)
+        dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
+
+        pre1= b*p1/f_K
+        pre2= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g2
+        pre3= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g3
+
+        return pre1*pre2*pre3/f_K
     
     def integrand_projected(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         """
