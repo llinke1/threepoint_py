@@ -148,7 +148,7 @@ class apertureStatistics:
         Grid values used for power spectrum interpolation.
     """
 
-    def __init__(self, limber, precomputeBispectra=True, precomputePowerspectra=True) -> None:
+    def __init__(self, limber, precomputeBispectra=True, precomputePowerspectra=True, z_points=200) -> None:
         """
         Initializes apertureStatistics, setting up tomography bin configurations and 
         optionally precomputing bispectrum and power spectrum grids.
@@ -156,6 +156,7 @@ class apertureStatistics:
 
         self.limber = limber
         self.Ntomos = self.limber.Ntomo
+        self.z_points = z_points
 
         if limber.AIA==None:
             print("No AIA specified, computing for only cosmic shear")
@@ -168,6 +169,7 @@ class apertureStatistics:
             print("Starting precomputation of bispectra")
             
             self.precompute_bkappa_allTomos()
+            
 
             print("Finished precomputation of bispectra")
 
@@ -239,7 +241,8 @@ class apertureStatistics:
             for j, ell2 in enumerate(ell2_values):
                 for k, phi in enumerate(phi_values):
                     ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
-                    bkappa_grid[i, j, k] = self.limber.bispectrum_projected(ell1, ell2, ell3, tomo1, tomo2, tomo3)
+                    # bkappa_grid[i, j, k] = self.limber.bispectrum_projected(ell1, ell2, ell3, tomo1, tomo2, tomo3)
+                    bkappa_grid[i, j, k] = self.limber.bispectrum_projected_simps_multiplez(ell1, ell2, ell3, tomo1, tomo2, tomo3, z_points=self.z_points)
 
 
         # Create an interpolator
