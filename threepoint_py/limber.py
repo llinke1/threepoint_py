@@ -737,7 +737,7 @@ class limber:
         
         integrand = self.integrand_projected_multiplez(z_values, ell1, ell2, ell3, tomo1, tomo2, tomo3)
         
-        return integrate.simps(y=integrand,x=z_values,dx=dz)
+        return integrate.simpson(y=integrand,x=z_values,dx=dz)
     
     
     def bispectrum_projected_simps(self, ell1, ell2, ell3, tomo1, tomo2, tomo3, z_points = 1000):
@@ -766,7 +766,7 @@ class limber:
         for z in z_values:
             integrand.append(self.integrand_projected(z, ell1, ell2, ell3, tomo1, tomo2, tomo3))
         
-        return integrate.simps(y=integrand,x=z_values,dx=dz)
+        return integrate.simpson(y=integrand,x=z_values,dx=dz)
         
 
     def prefactor_pgg(self, z, ell, tomo1, tomo2):
