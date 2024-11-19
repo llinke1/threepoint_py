@@ -148,7 +148,7 @@ class apertureStatistics:
         Grid values used for power spectrum interpolation.
     """
 
-    def __init__(self, limber, precomputeBispectra=True, precomputePowerspectra=True) -> None:
+    def __init__(self, limber, precomputeBispectra=True, precomputePowerspectra=True, z_points=200, nell = 20, nphi = 20) -> None:
         """
         Initializes apertureStatistics, setting up tomography bin configurations and 
         optionally precomputing bispectrum and power spectrum grids.
@@ -156,6 +156,7 @@ class apertureStatistics:
 
         self.limber = limber
         self.Ntomos = self.limber.Ntomo
+        self.z_points = z_points
 
         if limber.AIA==None:
             print("No AIA specified, computing for only cosmic shear")
@@ -167,7 +168,8 @@ class apertureStatistics:
         if precomputeBispectra:
             print("Starting precomputation of bispectra")
             
-            self.precompute_bkappa_allTomos()
+            self.precompute_bkappa_allTomos(nell = nell, nphi = nphi )
+            
 
             print("Finished precomputation of bispectra")
 
@@ -178,7 +180,7 @@ class apertureStatistics:
             print("Finished precomputing powerspectrum")
 
 
-    def precompute_bkappa_allTomos(self, ell1_range=[1, 20000], ell2_range=[1, 20000], phi_range=[0, 2*np.pi]):
+    def precompute_bkappa_allTomos(self, ell1_range=[1, 20000], ell2_range=[1, 20000], nell = 20, phi_range=[0, 2*np.pi], nphi = 20):
         """
         Precomputes the bispectrum (bkappa) on a 3D grid for all unique tomography combinations.
 
@@ -198,17 +200,25 @@ class apertureStatistics:
 
         self.bkappas={}
 
-        self.ell1_values = np.logspace(np.log10(ell1_range[0]), np.log10(ell1_range[1]), 20)  # Logarithmically spaced
-        self.ell2_values = np.logspace(np.log10(ell2_range[0]), np.log10(ell2_range[1]), 20)  # Logarithmically spaced
-        self.phi_values = np.linspace(*phi_range, 20)  # Linearly spaced
+        self.ell1_values = np.logspace(np.log10(ell1_range[0]), np.log10(ell1_range[1]), nell)  # Logarithmically spaced
+        self.ell2_values = np.logspace(np.log10(ell2_range[0]), np.log10(ell2_range[1]), nell)  # Logarithmically spaced
+        self.phi_values = np.linspace(phi_range[0], phi_range[1], nphi)  # Linearly spaced
 
 
         for tomo1 in range(self.Ntomos):
             for tomo2 in range(tomo1, self.Ntomos):
                 for tomo3 in tqdm(range(tomo2, self.Ntomos), desc=f"preparing tomo {tomo1}-{tomo2}"):
                     combi=f"{tomo1}-{tomo2}-{tomo3}"
-
-                    self.bkappas[combi]=self.precompute_bkappa(self.ell1_values, self.ell2_values, self.phi_values, tomo1, tomo2, tomo3)
+                    
+                    # self.bkappas[combi]=self.precompute_bkappa(self.ell1_values, self.ell2_values, self.phi_values, tomo1, tomo2, tomo3)
+                    
+                    ## making use of the symetrie that B is symetric in from 0 pi and and then from pi two 2pi.
+                    if(nphi%2==0):
+                        self.bkappas[combi] = self.precompute_bkappa(self.ell1_values, self.ell2_values, self.phi_values[:nphi//2], tomo1, tomo2, tomo3)
+                        self.bkappas[combi] = np.concatenate((self.bkappas[combi],np.flip(self.bkappas[combi],axis=2)),axis=2)
+                    else:
+                        self.bkappas[combi] = self.precompute_bkappa(self.ell1_values, self.ell2_values, self.phi_values[:nphi//2+1], tomo1, tomo2, tomo3)
+                        self.bkappas[combi] = np.concatenate((self.bkappas[combi],np.flip(self.bkappas[combi],axis=2)[:,:,1:]),axis=2)
 
 
     def precompute_bkappa(self, ell1_values, ell2_values, phi_values, tomo1, tomo2, tomo3):
@@ -234,15 +244,18 @@ class apertureStatistics:
 
 
         # Compute bkappa values on the grid
+        ## making use of the symetrie that B(ell1,ell2,phi)=B(ell2,ell1,phi)
         bkappa_grid = np.zeros((len(ell1_values), len(ell2_values), len(phi_values)))
         for i, ell1 in enumerate(ell1_values):
-            for j, ell2 in enumerate(ell2_values):
+            for j in np.arange(i,len(ell2_values)): # Take only ell2 >= ell1 values
                 for k, phi in enumerate(phi_values):
+                    ell2 = ell2_values[j]
                     ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
-                    bkappa_grid[i, j, k] = self.limber.bispectrum_projected(ell1, ell2, ell3, tomo1, tomo2, tomo3)
+                    # bkappa_grid[i, j, k] = self.limber.bispectrum_projected(ell1, ell2, ell3, tomo1, tomo2, tomo3)
+                    # Using Simpson integration for speed up
+                    bkappa_grid[i, j, k] = self.limber.bispectrum_projected_simps(ell1, ell2, ell3, tomo1, tomo2, tomo3, z_points=self.z_points)
+                    bkappa_grid[j, i, k] = bkappa_grid[i, j, k]
 
-
-        # Create an interpolator
         return bkappa_grid
     
 
