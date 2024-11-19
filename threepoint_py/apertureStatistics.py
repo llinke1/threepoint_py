@@ -260,7 +260,7 @@ class apertureStatistics:
                     ell1, ell2 = ell1_values[i], ell2_values[j]
                     ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
                     # bkappa_grid[i, j, k] = self.limber.bispectrum_projected(ell1, ell2, ell3, tomo1, tomo2, tomo3)
-                    bkappa_grid[i, j, k] = self.limber.bispectrum_projected_simps_multiplez(ell1, ell2, ell3, tomo1, tomo2, tomo3, z_points=self.z_points)
+                    bkappa_grid[i, j, k] = self.limber.bispectrum_projected_simps(ell1, ell2, ell3, tomo1, tomo2, tomo3, z_points=self.z_points)
                     bkappa_grid[j, i, k] = bkappa_grid[i, j, k]
 
         # Create an interpolator

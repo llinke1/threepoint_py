@@ -348,41 +348,48 @@ class limber:
 
   
     
-        
     def prefactor_bkappa(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
-        if z<1e-7:
-            return 0
+        z = np.atleast_1d(z)  # Ensure z is an array
+        prefactor = np.zeros_like(z)  # Initialize the result array
+        mask = z < 1e-7  # Mask for small z values
         
         if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
-            return 0
+            return prefactor if z.ndim > 0 else 0  # Return array or scalar
         
-        if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
+        if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3 >= self.Ntomo):
             raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
         
-        g1=self.gs[tomo1](z)
-        g2=self.gs[tomo2](z)
-        g3=self.gs[tomo3](z)
-        f_K=self.cosmo.fk(z)
-        dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
+        # Compute the required values
+        g1 = self.gs[tomo1](z)
+        g2 = self.gs[tomo2](z)
+        g3 = self.gs[tomo3](z)
+        f_K = self.cosmo.fk(z)
+        dchi_dz = (self.cosmo.Einv(z) * c_over_H0)
 
-        pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
-        pre2= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g2
-        pre3= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g3
+        pre1 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g1
+        pre2 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g2
+        pre3 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g3
 
+        prefactor = pre1 * pre2 * pre3 / f_K * dchi_dz
+        prefactor[mask] = 0  # Apply the mask for small z values
 
-        return pre1*pre2*pre3/f_K*dchi_dz
+        # Return scalar if the input was scalar
+        return prefactor if z.ndim > 0 else prefactor.item()
+
     
 
     def prefactor_bggi(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         if self.AIA==None:
             raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
         
-        if z<1e-7:
-            return 0
-        
+        z=np.atleast_1d(z) # Ensure z is an array
+        prefactor = np.zeros_like(z)  # Initialize the result array
+        mask = z < 1e-7  # Mask for small z values
+
+
         if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
-            return 0
-        
+            return prefactor if z.ndim > 0 else 0  # Return array or scalar
+                
         if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
             raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
 
@@ -400,7 +407,11 @@ class limber:
         rho=self.cosmo.om_m_of_z(z)*rho_critical
         fIA=-self.AIA*C1*rho/D
 
-        return pre1*pre2*pre3/f_K*fIA
+        prefactor=pre1*pre2*pre3/f_K*fIA
+        prefactor[mask] = 0
+
+        # Return scalar if the input was scalar
+        return prefactor if z.ndim > 0 else prefactor.item()
 
             
 
@@ -408,11 +419,13 @@ class limber:
         if self.AIA==None:
             raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
         
-        if z<1e-7:
-            return 0
-        
+        z=np.atleast_1d(z) # Ensure z is an array
+        prefactor = np.zeros_like(z)  # Initialize the result array
+        mask = z < 1e-7  # Mask for small z values
+
+
         if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
-            return 0
+            return prefactor if z.ndim > 0 else 0  # Return array or scalar
         
         if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
             raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
@@ -431,18 +444,24 @@ class limber:
         rho=self.cosmo.om_m_of_z(z)*rho_critical
         fIA=-self.AIA*C1*rho/D
 
-        return pre1*pre2*pre3/f_K/dchi_dz*fIA*fIA
+        prefactor=pre1*pre2*pre3/f_K/dchi_dz*fIA*fIA
+        prefactor[mask] = 0
+
+        # Return scalar if the input was scalar
+        return prefactor if z.ndim > 0 else prefactor.item()
     
 
     def prefactor_biii(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         if self.AIA==None:
             raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
         
-        if z<1e-7:
-            return 0
-        
+        z=np.atleast_1d(z) # Ensure z is an array
+        prefactor = np.zeros_like(z)  # Initialize the result array
+        mask = z < 1e-7  # Mask for small z values
+
+
         if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
-            return 0
+            return prefactor if z.ndim > 0 else 0  # Return array or scalar
         
         if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
             raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
@@ -462,53 +481,14 @@ class limber:
         rho=self.cosmo.om_m_of_z(z)*rho_critical
         fIA=-self.AIA*C1*rho/D
 
-        return pre1*pre2*pre3/f_K/dchi_dz**2*fIA*fIA*fIA
+        prefactor=pre1*pre2*pre3/f_K/dchi_dz**2*fIA*fIA*fIA
+        prefactor[mask] = 0
+
+        # Return scalar if the input was scalar
+        return prefactor if z.ndim > 0 else prefactor.item()
     
     
     
-    def integrand_projected(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
-        """
-        Computes the integrand for the projected bispectrum with contributions 
-        from different bispectrum terms based on intrinsic alignments.    
-        
-        Parameters:
-        ----------
-        z : float
-            Redshift at which the integrand is evaluated.
-        ell1, ell2, ell3 : float
-            Multipole moments for the three sides of the bispectrum triangle.
-        tomo1, tomo2, tomo3 : int
-            Indices of the tomographic bins.
-
-
-        Returns:
-        -------
-        float
-            integrand for full bispectrum
-        """
-        prefactor = self.prefactor_bkappa(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
-        
-        if (self.AIA!=0) and (self.AIA!=None):
-            prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
-            prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo3, tomo1, tomo2)
-            prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo2, tomo3, tomo1)
-
-            prefactor+=self.prefactor_bgii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
-            prefactor+=self.prefactor_bgii(z, ell1, ell2, ell3, tomo3, tomo1, tomo2)
-            prefactor+=self.prefactor_bgii(z, ell1, ell2, ell3, tomo2, tomo3, tomo1)
-
-            prefactor+=self.prefactor_biii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
-        else:
-            pass
-        
-        
-        if(prefactor==0):
-            return np.zeros_like(ell1)
-        
-        f_K=self.cosmo.fk(z)
-        result = prefactor*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
-        return result
-        
 
     def bispectrum_projected(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         """
@@ -516,8 +496,6 @@ class limber:
         
         Parameters:
         ----------
-        z : float
-            Redshift at which the integrand is evaluated.
         ell1, ell2, ell3 : float
             Multipole moments for the three sides of the bispectrum triangle.
         tomo1, tomo2, tomo3 : int
@@ -531,145 +509,16 @@ class limber:
         return integrate.quad(self.integrand_projected, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=b_proj_epsrel)[0]
         
         
-        
-       
-    def prefactor_bkappa_multiplez(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
-        prefactor = np.zeros_like(z)
-        mask = z<1e-7
-        
-        if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
-            return prefactor
-        
-        if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
-            raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
-        
-        g1=self.gs[tomo1](z)
-        g2=self.gs[tomo2](z)
-        g3=self.gs[tomo3](z)
-        f_K=self.cosmo.fk(z)
-        dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
-
-        pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
-        pre2= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g2
-        pre3= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g3
-
-        prefactor = pre1*pre2*pre3/f_K*dchi_dz
-        prefactor[mask] = 0
-
-        return prefactor
     
     
-    
-    def prefactor_bggi_multiplez(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
-        if self.AIA==None:
-            raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
-        
-        prefactor = np.zeros_like(z)
-        mask = z<1e-7
-        
-        if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
-            return prefactor
-        
-        if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
-            raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
-
-        g1=self.gs[tomo1](z)
-        g2=self.gs[tomo2](z)
-        p3=self.ps[tomo3](z)
-        f_K=self.cosmo.fk(z)
-        
-        
-        pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
-        pre2= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g2
-        pre3=p3/f_K
-
-        D=self.cosmo.D1(z)
-        rho=self.cosmo.om_m_of_z(z)*rho_critical
-        fIA=-self.AIA*C1*rho/D
-    
-        prefactor = pre1*pre2*pre3/f_K*fIA
-        prefactor[mask] = 0
-
-        return prefactor
-
-            
-
-    def prefactor_bgii_multiplez(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
-        if self.AIA==None:
-            raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
-        
-        prefactor = np.zeros_like(z)
-        mask = z<1e-7
-        
-        if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
-            return prefactor
-        
-        if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
-            raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
-
-        g1=self.gs[tomo1](z)
-        p2=self.ps[tomo2](z)
-        p3=self.ps[tomo3](z)
-        f_K=self.cosmo.fk(z)
-        dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
-
-        pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
-        pre2= p2/f_K
-        pre3= p3/f_K
-
-        D=self.cosmo.D1(z)
-        rho=self.cosmo.om_m_of_z(z)*rho_critical
-        fIA=-self.AIA*C1*rho/D
-
-        prefactor = pre1*pre2*pre3/f_K/dchi_dz*fIA*fIA
-        prefactor[mask] = 0
-
-        return prefactor
-    
-
-    def prefactor_biii_multiplez(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
-        if self.AIA==None:
-            raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
-        
-        prefactor = np.zeros_like(z)
-        mask = z<1e-7
-        
-        if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
-            return prefactor
-        
-        if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
-            raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
-
-        p1=self.ps[tomo1](z)
-        p2=self.ps[tomo2](z)
-        p3=self.ps[tomo3](z)
-        f_K=self.cosmo.fk(z)
-        dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
-
-        
-        pre1= p1/f_K
-        pre2= p2/f_K
-        pre3= p3/f_K
-
-        D=self.cosmo.D1(z)
-        rho=self.cosmo.om_m_of_z(z)*rho_critical
-        fIA=-self.AIA*C1*rho/D
-
-        prefactor = pre1*pre2*pre3/f_K/dchi_dz**2*fIA*fIA*fIA
-        prefactor[mask] = 0
-
-        return prefactor
-    
-    
-    
-    def integrand_projected_multiplez(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+    def integrand_projected(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         """
         Computes the integrand for the projected bispectrum with contributions 
         from different bispectrum terms based on intrinsic alignments.    
         
         Parameters:
         ----------
-        z : float
+        z : float or np.array
             Redshift at which the integrand is evaluated.
         ell1, ell2, ell3 : float
             Multipole moments for the three sides of the bispectrum triangle.
@@ -682,25 +531,31 @@ class limber:
         float
             integrand for full bispectrum
         """
-        prefactor = self.prefactor_bkappa_multiplez(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+        prefactor = self.prefactor_bkappa(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+
+        z=np.atleast_1d(z) # Ensure that z is array
+
         
         if (self.AIA!=0) and (self.AIA!=None):
-            prefactor+=self.prefactor_bggi_multiplez(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
-            prefactor+=self.prefactor_bggi_multiplez(z, ell1, ell2, ell3, tomo3, tomo1, tomo2)
-            prefactor+=self.prefactor_bggi_multiplez(z, ell1, ell2, ell3, tomo2, tomo3, tomo1)
+            prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+            prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo3, tomo1, tomo2)
+            prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo2, tomo3, tomo1)
 
-            prefactor+=self.prefactor_bgii_multiplez(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
-            prefactor+=self.prefactor_bgii_multiplez(z, ell1, ell2, ell3, tomo3, tomo1, tomo2)
-            prefactor+=self.prefactor_bgii_multiplez(z, ell1, ell2, ell3, tomo2, tomo3, tomo1)
+            prefactor+=self.prefactor_bgii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+            prefactor+=self.prefactor_bgii(z, ell1, ell2, ell3, tomo3, tomo1, tomo2)
+            prefactor+=self.prefactor_bgii(z, ell1, ell2, ell3, tomo2, tomo3, tomo1)
 
-            prefactor+=self.prefactor_biii_multiplez(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+            prefactor+=self.prefactor_biii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+
         else:
             pass
         
-        
+        prefactor=np.atleast_1d(prefactor) # Ensure prefactor is an array
+
         mask = prefactor>0
         
         result = np.zeros_like(z)
+
         f_K=self.cosmo.fk(z[mask])
         if(np.sum(mask)>1):
             result[mask] = prefactor[mask]*self.cosmo.bispec_multiplez(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
@@ -711,63 +566,33 @@ class limber:
         
         
         return result
-    
 
-    def bispectrum_projected_simps_multiplez(self, ell1, ell2, ell3, tomo1, tomo2, tomo3, z_points = 1000):
+    def bispectrum_projected_simps(self, ell1, ell2, ell3, tomo1, tomo2, tomo3, z_points=1000):
         """
-        Integrates the projected bispectrum over redshift.
-        
+        Integrates the projected bispectrum over redshift, handling both scalar and array-based evaluations.
+
         Parameters:
         ----------
-        z : float
-            Redshift at which the integrand is evaluated.
         ell1, ell2, ell3 : float
             Multipole moments for the three sides of the bispectrum triangle.
         tomo1, tomo2, tomo3 : int
             Indices of the tomographic bins.
+        z_points : int, optional
+            Number of points for integration.
 
         Returns:
         -------
         float
-            Projected bispectrum value.
+            Projected bispectrum value
         """
-        
-        z_values = np.linspace(self.zmin, self.zmax,z_points)
-        dz = z_values[1]-z_values[0]
-        
-        integrand = self.integrand_projected_multiplez(z_values, ell1, ell2, ell3, tomo1, tomo2, tomo3)
-        
-        return integrate.simpson(y=integrand,x=z_values,dx=dz)
-    
-    
-    def bispectrum_projected_simps(self, ell1, ell2, ell3, tomo1, tomo2, tomo3, z_points = 1000):
-        """
-        Integrates the projected bispectrum over redshift.
-        
-        Parameters:
-        ----------
-        z : float
-            Redshift at which the integrand is evaluated.
-        ell1, ell2, ell3 : float
-            Multipole moments for the three sides of the bispectrum triangle.
-        tomo1, tomo2, tomo3 : int
-            Indices of the tomographic bins.
+        z_values = np.linspace(self.zmin, self.zmax, z_points)
+        dz = z_values[1] - z_values[0]
 
-        Returns:
-        -------
-        float
-            Projected bispectrum value.
-        """
+        integrand = self.integrand_projected(z_values, ell1, ell2, ell3, tomo1, tomo2, tomo3)
+ 
         
-        z_values = np.linspace(self.zmin, self.zmax,z_points)
-        dz = z_values[1]-z_values[0]
-        
-        integrand = []
-        for z in z_values:
-            integrand.append(self.integrand_projected(z, ell1, ell2, ell3, tomo1, tomo2, tomo3))
-        
-        return integrate.simpson(y=integrand,x=z_values,dx=dz)
-        
+        return integrate.simpson(y=integrand, x=z_values, dx=dz)
+
 
     def prefactor_pgg(self, z, ell, tomo1, tomo2):
         """
