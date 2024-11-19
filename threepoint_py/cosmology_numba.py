@@ -911,13 +911,15 @@ class cosmology_numba:
                 
                 if((z<self.baryon_zmax) & (z>=self.baryon_zmin)): 
                     mask = (k<self.baryon_kmax)&(k>self.baryon_kmin)  
-                    _, powerspec_baryon_correction[mask] = self.emulator.get_baryonic_boost(k=k[mask], **params_bacco)
+                    if np.sum(mask)>0:
+                        _, powerspec_baryon_correction[mask] = self.emulator.get_baryonic_boost(k=k[mask], **params_bacco)
                 
             elif self.powerspec_baryonification_type=='user':
                 if((z<self.baryon_zmax) & (z>=self.baryon_zmin)):
                     mask = (k<self.baryon_kmax)&(k>self.baryon_kmin)  
-                    params = self.input_baryon_params(kvalues = k[mask], z=z, type='powerspec')
-                    powerspec_baryon_correction[mask] = self.powerspectra_baryonification.rescaled_predictions_np(params).flatten() 
+                    if np.sum(mask)>0:
+                        params = self.input_baryon_params(kvalues = k[mask], z=z, type='powerspec')
+                        powerspec_baryon_correction[mask] = self.powerspectra_baryonification.rescaled_predictions_np(params).flatten() 
 
             elif self.powerspec_baryonification_type=='None':
                 pass
