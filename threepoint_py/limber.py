@@ -349,12 +349,13 @@ class limber:
   
     
     def prefactor_bkappa(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
+        scalar_input=np.isscalar(z)
         z = np.atleast_1d(z)  # Ensure z is an array
         prefactor = np.zeros_like(z)  # Initialize the result array
         mask = z < 1e-7  # Mask for small z values
         
         if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
-            return prefactor if z.ndim > 0 else 0  # Return array or scalar
+            return prefactor if not scalar_input else 0  # Return array or scalar
         
         if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3 >= self.Ntomo):
             raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
@@ -374,7 +375,7 @@ class limber:
         prefactor[mask] = 0  # Apply the mask for small z values
 
         # Return scalar if the input was scalar
-        return prefactor if z.ndim > 0 else prefactor.item()
+        return prefactor if not scalar_input else prefactor.item()
 
     
 
@@ -382,13 +383,14 @@ class limber:
         if self.AIA==None:
             raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
         
+        scalar_input=np.isscalar(z)
         z=np.atleast_1d(z) # Ensure z is an array
         prefactor = np.zeros_like(z)  # Initialize the result array
         mask = z < 1e-7  # Mask for small z values
 
 
         if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
-            return prefactor if z.ndim > 0 else 0  # Return array or scalar
+            return prefactor if not scalar_input else 0  # Return array or scalar
                 
         if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
             raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
@@ -411,21 +413,21 @@ class limber:
         prefactor[mask] = 0
 
         # Return scalar if the input was scalar
-        return prefactor if z.ndim > 0 else prefactor.item()
+        return prefactor if not scalar_input else prefactor.item()
 
             
 
     def prefactor_bgii(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         if self.AIA==None:
             raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
-        
+        scalar_input=np.isscalar(z)
         z=np.atleast_1d(z) # Ensure z is an array
         prefactor = np.zeros_like(z)  # Initialize the result array
         mask = z < 1e-7  # Mask for small z values
 
 
         if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
-            return prefactor if z.ndim > 0 else 0  # Return array or scalar
+            return prefactor if not scalar_input else 0  # Return array or scalar
         
         if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
             raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
@@ -448,20 +450,20 @@ class limber:
         prefactor[mask] = 0
 
         # Return scalar if the input was scalar
-        return prefactor if z.ndim > 0 else prefactor.item()
+        return prefactor if not scalar_input else prefactor.item()
     
 
     def prefactor_biii(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         if self.AIA==None:
             raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
-        
+        scalar_input=np.isscalar(z)
         z=np.atleast_1d(z) # Ensure z is an array
         prefactor = np.zeros_like(z)  # Initialize the result array
         mask = z < 1e-7  # Mask for small z values
 
 
         if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
-            return prefactor if z.ndim > 0 else 0  # Return array or scalar
+            return prefactor if not scalar_input else 0  # Return array or scalar
         
         if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
             raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
@@ -485,7 +487,7 @@ class limber:
         prefactor[mask] = 0
 
         # Return scalar if the input was scalar
-        return prefactor if z.ndim > 0 else prefactor.item()
+        return prefactor if not scalar_input else prefactor.item()
     
     
     
@@ -557,12 +559,15 @@ class limber:
         result = np.zeros_like(z)
 
         f_K=self.cosmo.fk(z[mask])
-        if(np.sum(mask)>1):
-            result[mask] = prefactor[mask]*self.cosmo.bispec_multiplez(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
-        elif(np.sum(mask)==1):
-            result[mask] = prefactor[mask]*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
-        else:
-            pass
+
+        result[mask] = prefactor[mask]*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
+
+        # if(np.sum(mask)>1):
+        #     result[mask] = prefactor[mask]*self.cosmo.bispec_multiplez(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
+        # elif(np.sum(mask)==1):
+        #     result[mask] = prefactor[mask]*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
+        # else:
+        #     pass
         
         
         return result

@@ -244,26 +244,18 @@ class apertureStatistics:
 
 
         # Compute bkappa values on the grid
-        # bkappa_grid = np.zeros((len(ell1_values), len(ell2_values), len(phi_values)))
-        # for i, ell1 in enumerate(ell1_values):
-        #     for j, ell2 in enumerate(ell2_values):
-        #         for k, phi in enumerate(phi_values):
-        #             ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
-        #             # bkappa_grid[i, j, k] = self.limber.bispectrum_projected(ell1, ell2, ell3, tomo1, tomo2, tomo3)
-        #             bkappa_grid[i, j, k] = self.limber.bispectrum_projected_simps_multiplez(ell1, ell2, ell3, tomo1, tomo2, tomo3, z_points=self.z_points)
-
-        ## making use of the symetrie that B(ell1,ell2,ell3)=B(ell2,ell1,ell3)
+        ## making use of the symetrie that B(ell1,ell2,phi)=B(ell2,ell1,phi)
         bkappa_grid = np.zeros((len(ell1_values), len(ell2_values), len(phi_values)))
-        for i in np.arange(0,len(ell1_values)):
-            for j in np.arange(i,len(ell2_values)):
+        for i, ell1 in enumerate(ell1_values):
+            for j in np.arange(i,len(ell2_values)): # Take only ell2 >= ell1 values
                 for k, phi in enumerate(phi_values):
-                    ell1, ell2 = ell1_values[i], ell2_values[j]
+                    ell2 = ell2_values[j]
                     ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
                     # bkappa_grid[i, j, k] = self.limber.bispectrum_projected(ell1, ell2, ell3, tomo1, tomo2, tomo3)
+                    # Using Simpson integration for speed up
                     bkappa_grid[i, j, k] = self.limber.bispectrum_projected_simps(ell1, ell2, ell3, tomo1, tomo2, tomo3, z_points=self.z_points)
                     bkappa_grid[j, i, k] = bkappa_grid[i, j, k]
 
-        # Create an interpolator
         return bkappa_grid
     
 
