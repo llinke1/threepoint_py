@@ -560,14 +560,14 @@ class limber:
 
         f_K=self.cosmo.fk(z[mask])
 
-        result[mask] = prefactor[mask]*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
+        # result[mask] = prefactor[mask]*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
 
-        # if(np.sum(mask)>1):
-        #     result[mask] = prefactor[mask]*self.cosmo.bispec_multiplez(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
-        # elif(np.sum(mask)==1):
-        #     result[mask] = prefactor[mask]*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
-        # else:
-        #     pass
+        if(np.sum(mask)>1):
+            result[mask] = prefactor[mask]*self.cosmo.bispec_multiplez(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
+        elif(np.sum(mask)==1):
+            result[mask] = prefactor[mask]*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
+        else:
+            pass
         
         
         return result

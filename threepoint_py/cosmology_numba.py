@@ -731,39 +731,40 @@ class cosmology_numba:
 
         Parameters:
             kvalues (list): List of k-values (wavenumbers). [h/Mpc]
-            z (float or array): Redshift value(s).
-            type (str): Type of calculation ('powerspec' or 'bispec')
+            z (float): Redshift value.
 
         Returns:
             dict: Dictionary containing baryon parameters for the specified kvalues and z.
         """
         
         params = {}
-        z=np.atleast_1d(z) # Ensure z is an array
-        ones = np.ones_like(z) # Create an array of ones matching z
 
         if(type=='powerspec'):
-            kvalues = np.atleast_1d(kvalues)  # Ensure kvalues is an array
-            if kvalues.ndim == 1:
+            if isinstance(kvalues, (int, float)):
+                ones = np.ones(1)
+                params['k'] = ones*kvalues
+            elif(kvalues.ndim==1):
+                ones = np.ones(len(kvalues))
                 params['k'] = kvalues
             else:
-                raise ValueError("kvalues must be 1-dimensional for type 'powerspec'")
-        elif type == 'bispec':
-            kvalues = np.atleast_1d(kvalues)  # Ensure kvalues is an array
-            if kvalues.ndim == 1 and len(kvalues) == 3:
-                params['k1'] = ones * kvalues[0]
-                params['k2'] = ones * kvalues[1]
-                params['k3'] = ones * kvalues[2]
-            elif kvalues.ndim == 2 and kvalues.shape[0] == 3:
+                raise ValueError('dimension of kvalues is large than 1 but type is powerspec')
+        elif(type=='bispec'):
+            if(kvalues.ndim==1):
+                ones = np.ones(1)
+                params['k1'] = ones*kvalues[0]
+                params['k2'] = ones*kvalues[1]
+                params['k3'] = ones*kvalues[2]
+                
+            elif(kvalues.ndim==2):
+                ones = np.ones_like(kvalues[:,0])
                 params['k1'] = kvalues[0]
                 params['k2'] = kvalues[1]
                 params['k3'] = kvalues[2]
             else:
-                raise ValueError("kvalues must be 1D with 3 elements or 2D with shape (3, N) for type 'bispec'")
+                raise ValueError('dimension of kvalues is neither 1 or 2.') 
         else:
-            raise ValueError("type is wrong, it must be either 'powerspec' or 'bispec'")   
+            raise ValueError('type is wrong, it must be either powerspec or bispec')   
         
-        # Add baryon parameters
         params['M1_z0_cen'] = ones*self.baryon_parameters.get('M1_z0_cen', 11)
         params['M_c'] = ones*self.baryon_parameters.get('M_c', 12)
         params['M_inn'] = ones*self.baryon_parameters.get('M_inn', 11)
@@ -776,6 +777,46 @@ class cosmology_numba:
         
         return params
     
+    
+    def input_baryon_params_multiplez(self, kvalues, z, type):
+        """
+        Prepares input parameters for baryonification based on a kvalues and redshift.
+
+        Parameters:
+            kvalues (list): List of k-values (wavenumbers). [h/Mpc]
+            z (float): Redshift values.
+
+        Returns:
+            dict: Dictionary containing baryon parameters for the specified kvalues and z.
+        """
+        
+        params = {}
+
+        params = {}
+        ones = np.ones_like(z)
+
+        if(type=='powerspec'):
+            ones = np.ones_like(z)
+            params['k'] = kvalues
+        
+        elif(type=='bispec'):    
+            params['k1'] = kvalues[0]
+            params['k2'] = kvalues[1]
+            params['k3'] = kvalues[2]
+        else:
+            raise ValueError('type is wrong, it must be either powerspec or bispec')   
+        
+        params['M1_z0_cen'] = ones*self.baryon_parameters.get('M1_z0_cen', 11)
+        params['M_c'] = ones*self.baryon_parameters.get('M_c', 12)
+        params['M_inn'] = ones*self.baryon_parameters.get('M_inn', 11)
+        params['beta'] = ones*self.baryon_parameters.get('beta', 0.0)
+        params['eta'] = ones*self.baryon_parameters.get('eta', 0.0)
+        params['theta_inn'] = ones*self.baryon_parameters.get('theta_inn', -1.0)
+        params['theta_out'] = ones*self.baryon_parameters.get('theta_out', 0.2)
+        params['expfactor'] = ones* 1/(1+z)
+        params['f_b'] = ones*self.f_b
+        
+        return params
     
     
     def powerspec(self, k, z):
@@ -839,7 +880,7 @@ class cosmology_numba:
                         'omega_baryon'  : self.OmB,
                         'ns'            : self.nS,
                         'hubble'        : self.h,
-                        'neutrino_mass' :  0.0,
+                        'neutrino_mass' :  0.06,
                         'w0'            : self.w,
                         'wa'            :  0.0,
                         'expfactor'     :  a
@@ -896,7 +937,7 @@ class cosmology_numba:
                             'omega_baryon'  : self.OmB,
                             'ns'            : self.nS,
                             'hubble'        : self.h,
-                            'neutrino_mass' :  0.0,
+                            'neutrino_mass' :  0.06,
                             'w0'            : self.w,
                             'wa'            :  0.0,
                             'expfactor'     :  a,
@@ -1025,6 +1066,65 @@ class cosmology_numba:
 
         # Return a scalar if the input was scalar
         return bispec.item() if scalar_input else bispec
+    
+    
+    def bispec_multiplez(self, k1, k2, k3, z):
+        """
+        Computes the bispectrum for a triangle configuration defined by wavenumbers `k1`, `k2`, and `k3`
+        at a given redshift `z`. The calculation includes an optional baryonic correction if enabled.
+
+        Parameters
+        ----------
+        k1, k2, k3 : float
+            Wavenumbers defining the triangle configuration for the bispectrum.
+            
+        z : float
+            Redshift at which the bispectrum is evaluated.
+
+        Returns
+        -------
+        float
+            Bispectrum value for the given wavenumbers and redshift, adjusted for baryonic effects if applicable.
+
+        Notes
+        -----
+        The bispectrum is computed using:
+        
+        - The tree-level bispectrum approximation for redshifts `z > 10.0`.
+        - A non-linear model for redshifts `z <= 10.0`.
+        
+        If `self.baryonify` is enabled and the input wavenumbers and redshift are within the 
+        defined baryonic range (`baryon_kmin`, `baryon_kmax`, `baryon_zmin`, and `baryon_zmax`), 
+        a baryonic correction is applied using parameters set in `self.input_baryon_params`.
+
+        Example
+        -------
+        # Assuming `cosmo` is an instance with required parameters set:
+        bispectrum_value = cosmo.bispec(k1=0.1, k2=0.2, k3=0.15, z=1.0)
+
+        """
+
+        D1_ = self.D1(z)
+        r_sigma_ = self.r_sigma(z)
+        n_eff_ = self.n_eff(z)
+        
+        bispec_baryon_correction = np.ones_like(z)
+        if(self.baryonify):
+            mask = (z<self.baryon_zmax)&(z>=self.baryon_zmin)&(k1>self.baryon_kmin)&(k2>self.baryon_kmin)&(k3>self.baryon_kmin)&(k1<self.baryon_kmax)&(k2<self.baryon_kmax)&(k3<self.baryon_kmax)
+            params = self.input_baryon_params_multiplez(kvalues = np.array([k1[mask], k2[mask], k3[mask]]), z=z[mask], type='bispec')
+            bispec_baryon_correction[mask] = self.bispectra_baryonification.rescaled_predictions_np(params).flatten()
+            
+        
+        bispec = []
+        for i in range(len(z)):
+            if z[i] > 10.0:
+                bispec.append(bispec_tree_(k1[i], k2[i], k3[i], D1_[i], self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS))
+
+            else:
+                bispec.append(bispec_(k1[i], k2[i], k3[i], z[i], D1_[i], r_sigma_[i], n_eff_[i], self.sigma8, self.nS, self.h, self.OmC, self.OmM, self.OmB, self.OmL, self.w, self.norm_P))
+        
+        return np.array(bispec)*bispec_baryon_correction
+
 
     
     def calc_fk(self, z):
