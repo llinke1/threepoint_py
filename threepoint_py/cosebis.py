@@ -1,9 +1,12 @@
 import numpy as np
 import os
 from scipy.interpolate import CubicSpline
+from scipy import interpolate
 from scipy.special import j0, jn_zeros
 from scipy.special import roots_legendre
 from scipy import integrate
+from tqdm import tqdm  # For progress bars
+
 
 from .utility import *
 from .constants import *
@@ -29,8 +32,9 @@ def integrand_En_helper(ell, pkappas, ell_values, W):
     float
         The result of the integrand computation.
     """
-    pk = custom_interpolate_1d(ell_values, pkappas, ell)
-    print(ell, pk, W)
+    # pk = custom_interpolate_1d(ell_values, pkappas, ell)
+    pk = 10**custom_interpolate_1d(ell_values, pkappas, np.log10(ell))  
+    # print(ell, pk, W)
     return ell * pk * W
 
 class cosebis:
@@ -62,7 +66,9 @@ class cosebis:
     def __init__(self, thMin: float, thMax: float, nMax: int, 
                  limber : object, cosebitype="log",
                  fileWs="None", fileTs="None", 
-                 folderRootsNorms="None", verbose=True):
+                 folderRootsNorms="None", verbose=True,
+                 nell = 256, ell_min = 1, ell_max = 20000):
+        
         
         self.thMin=thMin # Minimum angular scale in arcmin
         self.thMax=thMax # Maximum angular scale in arcmin
@@ -120,7 +126,7 @@ class cosebis:
         if self.verbose:
             print("Precomputing projected powerspectrum")
     
-        self.precompute_pkappa_allTomos()
+        self.precompute_pkappa_allTomos(ell_min= ell_min, ell_max = ell_max, nell = nell)
 
     def readTRootsNorms(self, folderRootsNorms):
         """
@@ -175,7 +181,9 @@ class cosebis:
                 t*=(zs-roots[i])
             
 
-            self.Ts[n]=CubicSpline(thetas_rad, t)
+            # self.Ts[n] = CubicSpline(thetas_rad, t)
+            self.Ts[n]  = interpolate.interp1d(x=thetas_rad,y=t,kind='linear')
+            
 
         if filenameTs!="None":
             if self.verbose:
@@ -294,7 +302,9 @@ class cosebis:
             for i, ell in enumerate(ells):
                 ws[i] = self.calculateSingleW(ell, n)
 
-            self.Ws[n] = CubicSpline(ells, ws)
+            # self.Ws[n] = CubicSpline(ells, ws)
+            self.Ws[n]  = interpolate.interp1d(x=ells,y=ws,kind='linear')
+            
 
         if filenameWs!="None":
             if self.verbose:
@@ -327,9 +337,14 @@ class cosebis:
 
 
 
-    def precompute_pkappa_allTomos(self):
+    def precompute_pkappa_allTomos(self, ell_min = 1, ell_max = 20000, nell = 1000):
         """
         Precomputes the power spectrum (pkappa) on a 1D grid for all unique tomography combinations.
+
+        Parameters
+        ----------
+        ell_range : list, optional, default=[1, 20000]
+            Range of `ell` values for power spectrum grid.
 
         Notes
         -----
@@ -338,13 +353,16 @@ class cosebis:
 
         self.pkappas={}
 
-        self.ell_values = np.geomspace(self.ellMin, self.ellMax, 1000)  # Logarithmically spaced
+        self.ell_values = np.logspace(np.log10(ell_min), np.log10(ell_max), nell)  # Logarithmically spaced
         
         for tomo1 in range(self.Ntomos):
-            for tomo2 in range(tomo1, self.Ntomos):
+            for tomo2 in tqdm(range(tomo1, self.Ntomos), desc=f"preparing tomo {tomo1}"):
                 combi=f"{tomo1}-{tomo2}"
 
                 self.pkappas[combi]=self.precompute_pkappa(self.ell_values, tomo1, tomo2)
+
+
+        self.ell_values = np.log10(self.ell_values)
 
     
 
@@ -367,6 +385,12 @@ class cosebis:
 
         # Compute bkappa values on the grid
         pkappa_grid = self.limber.powerspectrum_projected(ell_values, tomo1, tomo2)
+        
+        
+        pkappa_grid[np.where(pkappa_grid<=0)[0]] = np.min(pkappa_grid[np.where(pkappa_grid>0)[0]])/10
+        pkappa_grid = np.log10(pkappa_grid)
+        pkappa_grid[np.where(np.isnan(pkappa_grid))]=0.0
+        pkappa_grid[np.where(np.isinf(pkappa_grid))]=0.0
 
         return pkappa_grid
 
@@ -421,4 +445,4 @@ class cosebis:
         # Perform integration using Simpson's rule
         result = integrate.simpson(integrand_values, x=ell_values)
         
-        return result
+        return result/(2*np.pi)

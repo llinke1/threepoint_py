@@ -5,3 +5,4 @@ from .apertureStatistics import apertureStatistics
 from .covariances import covs_3D_matter
 from .cosmopower_NN import cosmopower_NN 
 from .cosebis import cosebis
+from .xipm import xipm

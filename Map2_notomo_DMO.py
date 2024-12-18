@@ -1,0 +1,99 @@
+# The following lines are needed if you have a tensorflow version >= 2.16.0, due to the keras version
+import os
+os.environ['TF_USE_LEGACY_KERAS'] = "1"
+
+# Import of threepoint package
+import threepoint_py
+
+# External imports
+import numpy as np
+import matplotlib.pyplot as plt
+
+import warnings
+warnings.filterwarnings("ignore")
+
+from tqdm import tqdm
+
+import multiprocessing as mp
+
+emulatorpath=os.path.abspath('emulators/') # Path to trained emulators
+
+baryon_dict = { # Dictionary with baryonification settings
+        'files': {     # Files for emulators
+                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_ratio_emu_900_withk_64',
+                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_ratio_emu_900_withk_32'
+        },
+        'prior': { # Training ranges of emulators
+                'k':[0.054232888,4.5135617],
+                'M1_z0_cen': [9.00004692, 1.29976369e+01], 
+                'M_c': [10.00264643, 1.59959142e+01], 
+                'beta': [-0.99969252, 6.99793930e-01], 
+                'eta': [-0.69881462, 6.99078333e-01], 
+                'expfactor':[0.270535,9.99021000e-01],
+                'f_b': [0.10034641, 4.99922698e-01], 
+                'theta_inn': [-1.99816647, -2.14770316e-04],
+                'theta_out': [0, 0.42],
+                'M_inn': [9, 13.5],
+            },
+        'powerspec_baryonification_type': 'user' # Baryionification model for powerspectrum. Options are 'baccoemu_boost', 'user', 'None'
+}
+                    
+
+non_linear_powerspectrum_fname = '/Users/pierreburger/GitHub/threepoint_py/emulators/NN_emulator_PCA6_0.95_300_400n_paired_comb/'
+
+
+from scipy.interpolate import CubicSpline
+zm = 0.9
+z0 = zm/np.sqrt(2)
+step = 0.05
+z = np.arange(0,2.63,step) + step/2
+
+nz = (z/z0)**2*np.exp(-(z/z0)**(3/2))
+nz = nz/np.sum(nz)
+nzs = np.array([[z,nz]])
+
+
+
+
+    
+baryon_parameters = { # Parameters for the baryonification
+            'M1_z0_cen': 11.0, 
+            'M_c': 12.0, 
+            'beta': 0.0, 
+            'eta': 0.0, 
+            'theta_inn': -1.0,
+            'theta_out': 0.0,
+            'M_inn': np.log10(2.3e13)
+}
+
+
+# Setting up cosmology and doing precomputations of non-linear regime
+
+cosmo=threepoint_py.cosmology_numba(h=0.681, sigma8=0.807, OmB=0.0486, OmC=0.306-0.0486, nS=0.967, w=-1.0, OmL=1-0.306, # Cosmological parameters
+                                    zmax=2.63, # Maximal redshift
+                                    baryon_dict=baryon_dict, # Baryonification settings
+                                    baryon_parameters=baryon_parameters, # Baryonification parameters
+                                    powerspec='baccoemu', powerspec_type='non_linear', # Power spec settings
+                                    non_linear_powerspectrum_fname = non_linear_powerspectrum_fname
+                                    )
+
+    
+
+cosmo.baryonify=False
+cosmo.powerspec_baryonification_type = 'user' # Set Bacco boost
+lim_noBaryons=threepoint_py.limber(cosmo, nzs)
+
+
+# Setting up aperture statistics
+apStat_noBaryons=threepoint_py.apertureStatistics(lim_noBaryons, precomputeBispectra=False, precomputePowerspectra=True, nell=256)                    
+thetas=[2,4,8,16,32]
+Map2=[]
+for i in np.arange(0,len(thetas)):
+        theta = np.deg2rad(thetas[i]/60)
+        Map2.append(apStat_noBaryons.Map2(theta, tomo1=0, tomo2=0))
+Map2 = np.array(Map2)
+
+np.save(f'outputs/Map2/Map2_DMO_Flamingo',Map2)
+
+
+    

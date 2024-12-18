@@ -307,9 +307,8 @@ class apertureStatistics:
         """
 
         # Define the integration limits
-        lMax = 10. / np.min([theta1, theta2, theta3])
-        ell1_limits = [1, lMax]
-        ell2_limits = [1, lMax]
+        ell1_limits = [10**np.min(self.ell1_values), 10**np.max(self.ell1_values)]
+        ell2_limits = [10**np.min(self.ell2_values), 10**np.max(self.ell2_values)]
         phi_limits = [0, np.pi]
         
         # Wrapper function to pass the additional parameters
@@ -422,8 +421,7 @@ class apertureStatistics:
         """
 
         # Define the integration limits
-        lMax = 10. / theta
-        ell_limits = [1, lMax]
+        ell_limits = [10**np.min(self.ell_values), 10**np.max(self.ell_values)]
         
         # Wrapper function to pass the additional parameters
         def integrand_wrapper(ell):
