@@ -118,15 +118,15 @@ if __name__ == "__main__":
 
     # List of inputs
     
-    params = np.load('outputs/params_4_emualtion_notomo.npy')
+    params = np.load('outputs/params_4_emualtion_notomo.npy')[0:1]
     params = np.append(params.T,[np.arange(0,params.shape[0])],axis=0).T
 
     # Create a pool with the number of available CPU cores
-    with mp.Pool(processes=12) as pool:
+    with mp.Pool(processes=2) as pool:
         results = pool.map(compute_Map3, params)
         
     
-    np.save('outputs/Map3_models_nell128_nphi128',results)
+    # np.save('outputs/Map3_models_nell128_nphi128',results)
     
 
 # params = np.load('outputs/params_4_emualtion_notomo.npy')

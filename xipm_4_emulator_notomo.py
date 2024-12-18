@@ -120,15 +120,15 @@ if __name__ == "__main__":
 
     # List of inputs
     
-    params = np.load('outputs/params_4_emualtion_notomo.npy')
+    params = np.load('outputs/params_4_emualtion_notomo.npy')[0:1]
     params = np.append(params.T,[np.arange(0,params.shape[0])],axis=0).T
 
     # Create a pool with the number of available CPU cores
-    with mp.Pool(processes=5) as pool:
+    with mp.Pool(processes=2) as pool:
         results = pool.map(compute_xipm, params)
         
     
-    np.save('outputs/xipm_models_nell256',results)
+    # np.save('outputs/xipm_models_nell256',results)
     
 
 # params = np.load('outputs/params_4_emualtion_notomo.npy')
