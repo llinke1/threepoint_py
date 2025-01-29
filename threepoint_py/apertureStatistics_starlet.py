@@ -1,3 +1,5 @@
+########### AT SOME POINT THIS SHOULD BE INCLUDED INTO THE APERTURE STATISTICS FILE #################
+
 import numpy as np
 import scipy.special as sp
 import mpmath as mp
@@ -243,7 +245,7 @@ class apertureStatistics_starlet:
                                      self.ell1_values, self.ell2_values, self.phi_values, utype)
 
 
-    def Map3(self, theta1, theta2, theta3, tomo1=0, tomo2=0, tomo3=0, utype="numerical"):
+    def Map3(self, theta1, theta2, theta3, tomo1=0, tomo2=0, tomo3=0, utype="numerical"): # SLOW!!!! Need numba to make this feasible!
         """
         Computes the third-order aperture mass statistic (Map3) by integrating the bispectrum.
 

@@ -1,3 +1,6 @@
+###### THIS SHOULD PROBABLY BE COMBINED WITH THE APERTURESTATISTICS_STARLET_PY FILE #################
+
+
 import numpy as np
 import scipy.special as sp
 import mpmath as mp
@@ -59,14 +62,14 @@ def uHat_starlet_numerical(eta):
     def integrand(y, eta):
         return y*U_starlet(y)*sp.j0(eta*y)
     
-    upper_bound=20
+    upper_bound=20 # I played with this bound and this gives <1% accuracy compared to upper_bound=300
 
     result = np.array([2 * np.pi * integrate.quad(integrand, 0, upper_bound, args=(l,))[0] for l in np.atleast_1d(eta)])
     return result if result.shape else result.item()
 
 
 @njit
-def uHat_starlet_interpolated(eta, etas, us):
+def uHat_starlet_interpolated(eta, etas, us): #NUMBA only works with precomputed interpolated us, because the bessel and hypergeometric funcitons are not implemented for numba
     return custom_interpolate_1d(etas, us, eta)
 
 
