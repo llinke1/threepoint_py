@@ -9,40 +9,6 @@ from tqdm import tqdm  # For progress bars
 from .utility import *
 
 
-def j0_small(b):
-    return 1 - (b**2) / 4 + (b**4) / 64 - (b**6) / 2304
-
-
-def j1_small(b):
-    return b / 2 - (b**3) / 16 + (b**5) / 384 - (b**7) / 18432
-
-
-def hyp1f2_small(b):
-    """
-    Asymptotic expansion of 1F2(1/2,1,3/2,-b^2/4) for small b.
-    """
-    return 1 - (b**2)/12 + (b**4)/320 - (b**6)/16128 + (b**8)/1024000 - (b**10)/82575360
-
-
-def S(n, b):
-    if not isinstance(n, int):
-        raise ValueError("n must be an integer.")
-    if n < -1:
-        raise ValueError("n cannot be smaller than -1.")
-    
-    b = np.asarray(b)  # Ensure b can handle numpy arrays
-    small_b = b < 1e-6
-    
-    J0 = np.where(small_b, j0_small(b), sp.j0(b))
-    J1 = np.where(small_b, j1_small(b), sp.j1(b))
-    
-    if n == 0:
-        return b * J1
-    elif n == -1:
-        return b * np.where(small_b, hyp1f2_small(b), np.vectorize(lambda x: float(mp.hyp1f2(0.5, 1, 1.5, -x**2 / 4)))(b))
-    else:
-        return b**(n+1) * J1 + n * b**n * J0 - n**2 * S(n-2, b)
- 
 
 def uHat_starlet(eta):
     eta = np.asarray(eta)  # Ensure eta is a numpy array
