@@ -34,7 +34,6 @@ def uHat_starlet_analytical(eta):
     eta = np.asarray(eta)  # Ensure eta is a numpy array
     eta_safe = np.clip(eta, 2e-2, 100)  # Avoid instability for small eta
 
-    # Compute terms in a numerically stable way by factoring common terms
     factor1 = S(0, 0.5 * eta_safe) * 0.125 * eta_safe**3 - S(1, 0.5 * eta_safe) * 0.75 * eta_safe**2
     factor1 += S(2, 0.5 * eta_safe) * 1.5 * eta_safe - S(3, 0.5 * eta_safe)
     
@@ -44,7 +43,7 @@ def uHat_starlet_analytical(eta):
     factor3 = S(0, 2 * eta_safe) * 8 * eta_safe**3 - S(1, 2 * eta_safe) * 12 * eta_safe**2
     factor3 += S(2, 2 * eta_safe) * 6 * eta_safe - S(3, 2 * eta_safe) 
     
-    # Compute final result with better numerical scaling
+
     result = (2 * np.pi) * (-128 / 9 * factor1 + 4 * factor2 - 1 / 9 * factor3)/eta_safe**5
     
     return result
@@ -61,14 +60,30 @@ def uHat_starlet_numerical(eta):
     def integrand(y, eta):
         return y*U_starlet(y)*sp.j0(eta*y)
     
-    upper_bound=20
+    upper_bound=20# I played with this bound and this gives <1% accuracy compared to upper_bound=300
 
     result = np.array([2 * np.pi * integrate.quad(integrand, 0, upper_bound, args=(l,))[0] for l in np.atleast_1d(eta)])
     return result if result.shape else result.item()
 
+@njit
+def uHat_starlet_interpolated(eta, etas, us): #NUMBA only works with precomputed interpolated us, because the bessel and hypergeometric funcitons are not implemented for numba
+    return custom_interpolate_1d(etas, us, eta)
 
+@njit
+def integrand_Map3_helper_interpolatedU(ell1, ell2, phi, theta1, theta2, theta3, bkappas, ell1_values, ell2_values, phi_values, us, eta_values):
 
-def integrand_Map3_helper(ell1, ell2, phi, theta1, theta2, theta3, bkappas, ell1_values, ell2_values, phi_values, utype):
+    ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
+
+    # Interpolate bkappa
+    bk=custom_interpolate(ell1_values, ell2_values, phi_values, bkappas, ell1, ell2, phi)
+
+    u1 = uHat_starlet_interpolated(ell1*theta1, eta_values, us)
+    u2 = uHat_starlet_interpolated(ell2*theta2, eta_values, us)
+    u3 = uHat_starlet_interpolated(ell3*theta3, eta_values, us)
+
+    return ell1 * ell2 * bk * u1 * u2 * u3
+
+def integrand_Map3_helper_onTheFlyU(ell1, ell2, phi, theta1, theta2, theta3, bkappas, ell1_values, ell2_values, phi_values, utype):
 
     ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
 
@@ -84,8 +99,18 @@ def integrand_Map3_helper(ell1, ell2, phi, theta1, theta2, theta3, bkappas, ell1
 
     return ell1 * ell2 * bk * result
 
+@njit
+def integrand_Map2_helper_interpolatedU(ell, theta, pkappas, ell_values, us, eta_values):
 
-def integrand_Map2_helper(ell, theta, pkappas, ell_values, utype):
+    # Interpolate bkappa
+    pk = custom_interpolate_1d(ell_values, pkappas, ell)    
+
+    u = uHat_starlet_interpolated(ell*theta, eta_values, us)
+
+
+    return ell * pk * u * u
+
+def integrand_Map2_helper_onTheFlyU(ell, theta, pkappas, ell_values, utype):
 
     # Interpolate bkappa
     pk = custom_interpolate_1d(ell_values, pkappas, ell)    
@@ -105,7 +130,7 @@ def integrand_Map2_helper(ell, theta, pkappas, ell_values, utype):
 class apertureStatistics_starlet:
 
 
-    def __init__(self, limber, precomputeBispectra=True, precomputePowerspectra=True, z_points=200, nell = 20, nphi = 20) -> None:
+    def __init__(self, limber, precomputeBispectra=True, precomputePowerspectra=True, precomputeUs=True, z_points=200, nell = 20, nphi = 20) -> None:
         """
         Initializes apertureStatistics, setting up tomography bin configurations and 
         optionally precomputing bispectrum and power spectrum grids.
@@ -135,6 +160,16 @@ class apertureStatistics_starlet:
 
             self.precompute_pkappa_allTomos()
             print("Finished precomputing powerspectrum")
+
+        if precomputeUs:
+            print("Starting precomputation of filter function uhat")
+            self.precompute_us()
+            print("Finished precomputing uhat")
+
+    def precompute_us(self, eta_range=[1e-3, 100], neta = 1000):
+        self.etas = np.geomspace(eta_range[0], eta_range[1], neta)
+
+        self.us = uHat_starlet_numerical(self.etas)
 
 
     def precompute_bkappa_allTomos(self, ell1_range=[1, 20000], ell2_range=[1, 20000], nell = 20, phi_range=[0, 2*np.pi], nphi = 20):
@@ -241,11 +276,17 @@ class apertureStatistics_starlet:
 
         combi=f"{tomo1}-{tomo2}-{tomo3}"
 
-        return integrand_Map3_helper(ell1, ell2, phi, theta1, theta2, theta3, self.bkappas[combi], 
+        if utype=="interpolated":
+            return integrand_Map3_helper_interpolatedU(ell1, ell2, phi, theta1, theta2, theta3, self.bkappas[combi], 
+                                     self.ell1_values, self.ell2_values, self.phi_values, self.us, self.etas)
+        elif (utype=="analytical") or (utype=="numerical"):
+            return integrand_Map3_helper_onTheFlyU(ell1, ell2, phi, theta1, theta2, theta3, self.bkappas[combi], 
                                      self.ell1_values, self.ell2_values, self.phi_values, utype)
+        else:
+            raise ValueError("utype needs to be 'interpolated', 'analytical' or 'numerical'")
 
 
-    def Map3(self, theta1, theta2, theta3, tomo1=0, tomo2=0, tomo3=0, utype="numerical"): # SLOW!!!! Need numba to make this feasible!
+    def Map3(self, theta1, theta2, theta3, tomo1=0, tomo2=0, tomo3=0, utype="interpolated"):
         """
         Computes the third-order aperture mass statistic (Map3) by integrating the bispectrum.
 
@@ -262,8 +303,8 @@ class apertureStatistics_starlet:
             Computed value of the Map3 statistic for the specified apertures and tomography bins.
         """
 
-        if (utype!="numerical") and (utype!="analytical"):
-            raise ValueError("utype needs to be 'analytical' or 'numerical'")
+        if (utype!="numerical") and (utype!="analytical") and (utype!="interpolated"):
+            raise ValueError("utype needs to be 'analytical', 'numerical', or 'interpolated'")
 
         # Define the integration limits
         lMax = 10. / np.min([theta1, theta2, theta3])
@@ -355,10 +396,14 @@ class apertureStatistics_starlet:
         """
         combi=f"{tomo1}-{tomo2}"
 
-        return integrand_Map2_helper(ell, theta, self.pkappas[combi], self.ell_values, utype)
+        if utype=="interpolated":
+            return integrand_Map2_helper_interpolatedU(ell, theta, self.pkappas[combi], self.ell_values, self.us, self.etas)
+        elif (utype=="numerical") or (utype=="analytical"):
+            return integrand_Map2_helper_onTheFlyU(ell, theta, self.pkappas[combi], self.ell_values, utype)
+        else:
+            raise ValueError("utype needs to be 'interpolated', 'analytical' or 'numerical'")
 
-
-    def Map2(self, theta, tomo1, tomo2, utype="numerical"):
+    def Map2(self, theta, tomo1, tomo2, utype="interpolated"):
         """
         Calculates the second-order aperture mass (Map2) statistic.
 
@@ -375,7 +420,7 @@ class apertureStatistics_starlet:
             The value of the Map2 at the specified inputs.
         """
   
-        if (utype!="numerical") and (utype!="analytical"):
+        if (utype!="numerical") and (utype!="analytical") and (utype!="interpolated"):
             raise ValueError("utype needs to be 'analytical' or 'numerical'")
         
         # Define the integration limits
