@@ -1,11 +1,35 @@
 import numpy as np
-
+import scipy.special as sp
+import mpmath as mp
 from scipy import integrate
 from numba import njit
 from .constants import *
 from tqdm import tqdm  # For progress bars
 
 from .utility import *
+
+
+
+def uHat_starlet(eta):
+    eta = np.asarray(eta)  # Ensure eta is a numpy array
+    eta_safe = np.clip(eta, 2e-2, 100)  # Avoid instability for small eta
+
+    # Compute terms in a numerically stable way by factoring common terms
+    factor1 = S(0, 0.5 * eta_safe) * 0.125 * eta_safe**3 - S(1, 0.5 * eta_safe) * 0.75 * eta_safe**2
+    factor1 += S(2, 0.5 * eta_safe) * 1.5 * eta_safe - S(3, 0.5 * eta_safe)
+    
+    factor2 = S(0, eta_safe) * eta_safe**3 - S(1, eta_safe) * 3 * eta_safe**2
+    factor2 += S(2, eta_safe) * 3 * eta_safe - S(3, eta_safe)
+    
+    factor3 = S(0, 2 * eta_safe) * 8 * eta_safe**3 - S(1, 2 * eta_safe) * 12 * eta_safe**2
+    factor3 += S(2, 2 * eta_safe) * 6 * eta_safe - S(3, 2 * eta_safe) 
+    
+    # Compute final result with better numerical scaling
+    result = (2 * np.pi) * (-128 / 9 * factor1 + 4 * factor2 - 1 / 9 * factor3)/eta_safe**5
+    
+    return result, factor1, factor2, factor3
+
+
 
 @njit
 def uHat(eta):
