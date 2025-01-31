@@ -6,6 +6,7 @@ from numba import njit
 
 import pickle
 from scipy.interpolate import CubicSpline
+from scipy import interpolate
 
 def derivative_from_samples(x:float, xs:np.array, fs:np.array) -> float:
     '''
@@ -127,16 +128,17 @@ def load_splines(filename):
     Returns:
     - dict: Dictionary where each value is a restored CubicSpline object.
     """
-    with open(filename, 'rb') as file:
-        data = pickle.load(file)
+    try:
+        data = np.load(filename,allow_pickle=True).item()
+    except:
+        with open(filename, 'rb') as file:
+            data = pickle.load(file)
     
     # Reconstruct the splines from the stored data
     splines_dict = {}
     for key, spline_data in data.items():
-        splines_dict[key] = CubicSpline(
-            x=spline_data['x'],
-            y=spline_data['y']
-        )
+        # splines_dict[key] = CubicSpline(x=spline_data['x'],y=spline_data['y'])
+        splines_dict[key] = interpolate.interp1d(x=spline_data['x'],y=spline_data['y'],kind='linear')
     
     return splines_dict
 
@@ -249,3 +251,86 @@ def custom_interpolate_1d(x_values, y_values, x):
 
     # Linear interpolation formula
     return y1 + (y2 - y1) * (x - x1) / (x2 - x1)
+
+
+
+
+
+
+@njit
+def cubic_interp1d(x, x_vals, y_vals):
+    """
+    Perform 1D cubic interpolation on a given set of points.
+    
+    Parameters
+    ----------
+    x : float
+        Target point for interpolation.
+    x_vals : numpy.ndarray
+        1D array of x-coordinates, must be sorted in ascending order.
+    y_vals : numpy.ndarray
+        1D array of y-coordinates corresponding to x_vals.
+    
+    Returns
+    -------
+    float
+        Interpolated value at x.
+    """
+    n = len(x_vals)
+    
+    # Find the interval for x
+    i = np.searchsorted(x_vals, x) - 1
+    i = max(min(i, n - 2), 1)  # Ensure valid indices for cubic interpolation
+    
+    # Select four surrounding points for cubic interpolation
+    x0 = x_vals[i - 1] if i > 0 else x_vals[i]
+    x1 = x_vals[i]
+    x2 = x_vals[i + 1]
+    x3 = x_vals[i + 2] if i + 2 < n else x_vals[i + 1]
+    
+    y0 = y_vals[i - 1] if i > 0 else y_vals[i]
+    y1 = y_vals[i]
+    y2 = y_vals[i + 1]
+    y3 = y_vals[i + 2] if i + 2 < n else y_vals[i + 1]
+    
+    # Compute cubic interpolation
+    t = (x - x1) / (x2 - x1)
+    a = -0.5 * y0 + 1.5 * y1 - 1.5 * y2 + 0.5 * y3
+    b = y0 - 2.5 * y1 + 2 * y2 - 0.5 * y3
+    c = -0.5 * y0 + 0.5 * y2
+    d = y1
+    
+    return a * t**3 + b * t**2 + c * t + d
+
+@njit
+def cubic_interpolate_3d(ell1_values, ell2_values, phi_values, bkappa_grid, ell1, ell2, phi):
+    """
+    Perform cubic interpolation in a 3D grid.
+    
+    Parameters
+    ----------
+    ell1_values, ell2_values, phi_values : numpy.ndarray
+        1D arrays of grid coordinates for each axis.
+    bkappa_grid : numpy.ndarray
+        3D array of values to interpolate.
+    ell1, ell2, phi : float
+        Target coordinates for interpolation.
+    
+    Returns
+    -------
+    float
+        Interpolated value at the target coordinates.
+    """
+    # Interpolate along phi for each fixed (ell1, ell2)
+    phi_slices = np.zeros((len(ell1_values), len(ell2_values)))
+    for i in range(len(ell1_values)):
+        for j in range(len(ell2_values)):
+            phi_slices[i, j] = cubic_interp1d(phi, phi_values, bkappa_grid[i, j, :])
+    
+    # Interpolate along ell2 for each fixed ell1
+    ell2_slices = np.zeros(len(ell1_values))
+    for i in range(len(ell1_values)):
+        ell2_slices[i] = cubic_interp1d(ell2, ell2_values, phi_slices[i, :])
+    
+    # Interpolate along ell1
+    return cubic_interp1d(ell1, ell1_values, ell2_slices)
