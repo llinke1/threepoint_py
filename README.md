@@ -5,7 +5,7 @@ This code contains a python implementation of the bihalofit bispectrum model (Ta
 Installation is possible via
 `pip install .`
 
-Prerequisites are `numpy`, `scipy` , `numba`, `tensorflow` and `baccoemu`. These are calculated automatically via pip. However, to use the GPU speed-up of `tensorflow` you need to additionally run
+Prerequisites are `numpy`, `scipy` , `numba`, `tensorflow` and `baccoemu`. These are installed automatically via pip. However, to use the GPU speed-up of `tensorflow` you need to additionally run
 `pip install tensorflow[and-cuda]` 
 
 Important: If you are using `tensorflow>=2.16.0` you need to use
@@ -19,6 +19,7 @@ The code can calculate the matter power and bispectrum and the (2D)-lensing bisp
 
 Next developments will be:
 - Computing the Roots and Norms of the COSEBI filter functions with this code, so the external mathematica code is not needed. This is quite difficult, because the roots need to be known to very high precision!
+- Combining the starlet and Crittenden filter implementations of aperture statistcs
 
 
 Contributors:

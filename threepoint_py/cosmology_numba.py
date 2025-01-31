@@ -673,9 +673,9 @@ class cosmology_numba:
         if self.powerspec_model == None:
             warnings.warn("No powerspectrum model is set.")
         elif self.powerspec_model == 'baccoemu':
-            # self.emulator=baccoemu.Matter_powerspectrum()
+            self.emulator=baccoemu.Matter_powerspectrum()
             
-            self.emulator = baccoemu.Matter_powerspectrum(nonlinear_emu_path=non_linear_powerspectrum_fname, nonlinear_emu_details='details.pickle')
+            #self.emulator = baccoemu.Matter_powerspectrum(nonlinear_emu_path=non_linear_powerspectrum_fname, nonlinear_emu_details='details.pickle')
             
         else:
             raise ValueError(f"{self.powerspec_model} not allowed as option for powerspectrum")
@@ -769,6 +769,7 @@ class cosmology_numba:
                 raise ValueError('dimension of kvalues is neither 1 or 2.') 
         else:
             raise ValueError('type is wrong, it must be either powerspec or bispec')   
+        
         
         params['M1_z0_cen'] = ones*self.baryon_parameters.get('M1_z0_cen', 11)
         params['M_c'] = ones*self.baryon_parameters.get('M_c', 12)
@@ -1061,7 +1062,13 @@ class cosmology_numba:
                 (k1 < self.baryon_kmax) & (k2 < self.baryon_kmax) & (k3 < self.baryon_kmax)
             )
             if np.any(mask):
-                params = self.input_baryon_params(kvalues=np.stack([k1[mask], k2[mask], k3[mask]]), z=z[mask], type='bispec')
+                if np.sum(mask)==1:
+                    kvalues=np.array([k1[mask][0], k2[mask][0], k3[mask][0]])
+                else:
+                    kvalues=np.stack([k1[mask], k2[mask], k3[mask]])
+
+                params = self.input_baryon_params(kvalues=kvalues, z=z[mask], type='bispec')
+
                 bispec_baryon_correction[mask] = self.bispectra_baryonification.rescaled_predictions_np(params).flatten()
             else:
                 warnings.warn(f"You are requesting baryonification at ks or zs outside of the emulator range. The baryon correction is set to unity here.")
@@ -1119,8 +1126,9 @@ class cosmology_numba:
         r_sigma_ = self.r_sigma(z)
         n_eff_ = self.n_eff(z)
         
-        if(np.any(z>self.baryon_zmax)):
-            raise ValueError("You are requesting the bispectrum baryon boost at a's where the emulator is not defined.")
+        if(self.baryonify):
+            if(np.any(z>self.baryon_zmax)):
+                raise ValueError(f"You are requesting the bispectrum baryon boost at z={z} where the emulator is not defined.")
                     
         
         bispec_baryon_correction = np.ones_like(z)
