@@ -1,13 +1,11 @@
 import numpy as np
-import scipy.special as sp
-import mpmath as mp
+
 from scipy import integrate
 from numba import njit
 from .constants import *
 from tqdm import tqdm  # For progress bars
 
 from .utility import *
-
 
 @njit
 def uHat(eta):
@@ -255,6 +253,7 @@ class apertureStatistics:
                     bkappa_grid[i, j, k] = self.limber.bispectrum_projected_simps(ell1, ell2, ell3, tomo1, tomo2, tomo3, z_points=self.z_points)
                     bkappa_grid[j, i, k] = bkappa_grid[i, j, k]
 
+        bkappa_grid[np.where(bkappa_grid<=0)]=np.min(bkappa_grid[np.where(bkappa_grid>0)])/10
         bkappa_grid = np.log10(bkappa_grid)
         bkappa_grid[np.where(np.isnan(bkappa_grid))]=0.0
         bkappa_grid[np.where(np.isinf(bkappa_grid))]=0.0
@@ -374,7 +373,7 @@ class apertureStatistics:
 
         # Compute bkappa values on the grid
         pkappa_grid = self.limber.powerspectrum_projected(ell_values, tomo1, tomo2)
-        
+        pkappa_grid[np.where(pkappa_grid<=0)]=np.min(pkappa_grid[np.where(pkappa_grid>0)])/10
         pkappa_grid = np.log10(pkappa_grid)
         pkappa_grid[np.where(np.isnan(pkappa_grid))]=0.0
         pkappa_grid[np.where(np.isinf(pkappa_grid))]=0.0

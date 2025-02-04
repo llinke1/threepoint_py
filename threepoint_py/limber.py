@@ -37,7 +37,7 @@ class limber:
             cosmo,
             nzs,
             AIA=None,
-            eta=0.0
+            eta=0.0,
     ):
         """
         Initializes the Limber class with cosmological parameters, redshift 
@@ -71,6 +71,7 @@ class limber:
 
         self.AIA=AIA
         self.eta=eta
+        
 
     def calculatePs(self, nzs):
         """
@@ -762,8 +763,11 @@ class limber:
             return np.zeros_like(ell)
         
         f_K=self.cosmo.fk(z)
-        ell_over_f_K = ell / f_K
+        ell_over_f_K = (ell+0.5) / f_K
+    
+   
         result = prefactor*(self.cosmo.powerspec(ell_over_f_K, z))
+            
         return result
     
 
