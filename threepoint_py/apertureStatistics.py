@@ -83,7 +83,7 @@ def integrand_Map3_helper(ell1, ell2, phi, theta1, theta2, theta3, bkappas, ell1
 
 
 @njit
-def integrand_Map2_helper(ell, theta, pkappas, ell_values):
+def integrand_Map2_helper(ell, theta, pkappas, ell_values, shapenoise):
     """
     Computes the integrand for the second-order aperture mass statistic (Map2) using 
     linear interpolation on a 1D grid of `pkappa` values.
@@ -116,7 +116,7 @@ def integrand_Map2_helper(ell, theta, pkappas, ell_values):
     pk = 10**custom_interpolate_1d(ell_values, pkappas, np.log10(ell))    
     # pk = custom_interpolate_1d(ell_values, pkappas, ell)    
 
-    return ell * pk * uHat(ell * theta) **2
+    return ell * (pk+shapenoise) * uHat(ell * theta) **2
 
 
 
@@ -382,7 +382,7 @@ class apertureStatistics:
         return pkappa_grid
 
 
-    def integrand_Map2(self, ell, theta, tomo1, tomo2):
+    def integrand_Map2(self, ell, theta, tomo1, tomo2, shapenoise):
         """
         Calculates the integrand for the second-order aperture mass (Map2) statistic.
 
@@ -402,10 +402,10 @@ class apertureStatistics:
         """
         combi=f"{tomo1}-{tomo2}"
 
-        return integrand_Map2_helper(ell, theta, self.pkappas[combi], self.ell_values)
+        return integrand_Map2_helper(ell, theta, self.pkappas[combi], self.ell_values, shapenoise)
 
 
-    def Map2(self, theta, tomo1, tomo2):
+    def Map2(self, theta, tomo1, tomo2, shapenoise=0):
         """
         Calculates the second-order aperture mass (Map2) statistic.
 
@@ -415,6 +415,8 @@ class apertureStatistics:
             Aperture radius in radians.
         tomo1, tomo2 : int
             Tomography bin indices.
+        shapenoise : float
+            Value of white noise added to power spectrum (i.e. sigma²/neff)
 
         Returns
         -------
@@ -427,7 +429,7 @@ class apertureStatistics:
         
         # Wrapper function to pass the additional parameters
         def integrand_wrapper(ell):
-            return self.integrand_Map2(ell, theta, tomo1, tomo2)
+            return self.integrand_Map2(ell, theta, tomo1, tomo2, shapenoise)
         
         # Integration options
         opts = {'epsrel': Map2_epsrel, 'limit': 15}
