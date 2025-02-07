@@ -37,7 +37,8 @@ class limber:
             cosmo,
             nzs,
             AIA=None,
-            eta=0.0
+            eta=0.0,
+            deltaZs=None
     ):
         """
         Initializes the Limber class with cosmological parameters, redshift 
@@ -60,19 +61,24 @@ class limber:
         self.Ntomo=len(nzs)
 
         # Initialize zmin and zmax by checking minimum and maximum values across all nzs entries
-        self.zmin = min(np.min(nzs[i][0]) for i in range(self.Ntomo))
-        self.zmax = max(np.max(nzs[i][0]) for i in range(self.Ntomo))
+        #self.zmin = min(np.min(nzs[i][0]) for i in range(self.Ntomo))
+        self.zmin= self.cosmo.zmin
+        self.zmax = self.cosmo.zmax
+
+        # If deltaZs are not given, they are set to zero
+        if deltaZs is None:
+            deltaZs=np.zeros(len(nzs))
 
         # Get interpolated nzs
-        self.ps=self.calculatePs(nzs)
+        self.ps=self.calculatePs(nzs, deltaZs)
 
         # Get interpolated gs
-        self.gs=self.calculateGs(nzs)
+        self.gs=self.calculateGs(nzs,deltaZs)
 
         self.AIA=AIA
         self.eta=eta
 
-    def calculatePs(self, nzs):
+    def calculatePs(self, nzs, deltaZs):
         """
         Normalizes and interpolates the redshift distributions for each 
         tomographic bin.
@@ -82,6 +88,8 @@ class limber:
         nzs : array
             2D array of redshift values and distributions for each tomographic 
             bin. Should be of form [[zlow1, zhigh1, n1], [zlow2, zhigh2, n2], ...]
+        deltaZs : array
+            Array of shifts of mean of redshift distribution
 
         Returns:
         -------
@@ -92,10 +100,14 @@ class limber:
 
         for i in range(self.Ntomo):
 
-            zlow=nzs[i][0]
-            zhigh=nzs[i][1]
+            # Shift the n(z) back to "true" values
+            zlow=nzs[i][0]-deltaZs[i]
+            zhigh=nzs[i][1]-deltaZs[i]
             nz=nzs[i][2]
 
+            if np.max(zhigh)>self.zmax:
+                raise ValueError("The maximal redshift of the provided n(z) is larger than the z_max you set for the redshift integrations. \
+                                 Adjust the z_max parameter of the cosmology object.")
             dzs=zhigh-zlow
 
             norm=np.sum(nz*dzs)
@@ -108,13 +120,13 @@ class limber:
                 if values.size>0:
                     return values[0]
                 else:
-                    raise ValueError("You are requesting the p(z) at z values outside of the provided ones.")
+                    return 0
             
             ps.append(np.vectorize(p))
         return ps
 
 
-    def calculateGs(self, nzs):
+    def calculateGs(self, nzs, deltaZs):
         """
         Computes the lensing efficiency functions for each tomographic bin.
         
@@ -149,14 +161,17 @@ class limber:
                 for k in range(j, N):
                     g_array[j]+=dzs[k]*self.ps[i](zmid[k])*(1-f_K_array[j]/f_K_array[k])
 
-
-            # Define function capturing current values
             def g(z, g_array=g_array, zlow=zlow, zhigh=zhigh):
                 mask = (zlow <= z) & (z < zhigh)  # Excludes z == zhigh
                 values = g_array[mask]
                 if values.size>0:
                     return values[0]
+                elif z>=np.max(zhigh): # If lens redshift is behind source n(z), g is zero
+                    return 0
+                elif z<np.min(zlow): # If lens redshift is smaller than smallest source redshift, assign value of smallest source redshift
+                    return g(np.min(zlow))
                 else:
+                    print(z)
                     raise ValueError("You are requesting the g(z) at z values outside of the provided ones.")
 
             gs.append(np.vectorize(g))

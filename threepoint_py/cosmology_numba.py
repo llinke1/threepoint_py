@@ -660,6 +660,9 @@ class cosmology_numba:
         self.OmM = OmB + OmC 
         self.f_b = self.OmB/self.OmM 
         self.A_IA = A_IA
+
+        self.zmin=zmin
+        self.zmax=zmax
         
         self.powerspec_model = powerspec
         self.powerspec_type = powerspec_type
@@ -1038,7 +1041,7 @@ class cosmology_numba:
         self.r_sigma = interp1d(zarr, r_sigma_arr)
         self.n_eff = interp1d(zarr, n_eff_arr)
         self.ncur = interp1d(zarr, ncur_arr)
-        self.fk = interp1d(zarr, fk_arr)
+        self.fk = interp1d(zarr, fk_arr, fill_value=0, bounds_error=False)
 
         if verbose:
             print("Done with precomputations")
@@ -1197,6 +1200,7 @@ class cosmology_numba:
         # Assuming `cosmo` is an instance with required parameters set:
         comoving_distance = cosmo.calc_fk(z=1.5)
         """
+        if z==0: return 0
         return integrate.quad(lambda a: self.Einv(a), 0, z)[0]*c_over_H0
 
     
