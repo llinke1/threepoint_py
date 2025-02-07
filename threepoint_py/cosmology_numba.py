@@ -782,7 +782,9 @@ class cosmology_numba:
         params['theta_inn'] = ones*self.baryon_parameters.get('theta_inn', -1.0)
         params['theta_out'] = ones*self.baryon_parameters.get('theta_out', 0.2)
         params['expfactor'] = ones* 1/(1+z)
-        params['f_b'] = ones*self.f_b
+        params['Omega_m'] = ones*self.OmM 
+        params['Omega_b'] = ones*self.OmB
+        params['sigma8'] = ones*self.sigma8 
         
         return params
     
