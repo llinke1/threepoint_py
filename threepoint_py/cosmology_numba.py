@@ -3,7 +3,6 @@ from scipy.interpolate import interp1d
 import scipy.integrate as integrate
 from .cosmopower_NN import cosmopower_NN 
 from numba import njit
-import sys
 import baccoemu
 
 
