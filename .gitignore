@@ -4,3 +4,4 @@ threepoint_py.egg-info/
 build/
 test/
 *.npy
+nofz/
