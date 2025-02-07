@@ -22,33 +22,34 @@ emulatorpath=os.path.abspath('emulators/') # Path to trained emulators
 
 baryon_dict = { # Dictionary with baryonification settings
         'files': {     # Files for emulators
-                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_ratio_emu_900_withk_64',
-                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_ratio_emu_900_withk_32'
+                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_bcm_emu_folded',
+                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_bcm_emu_folded'
         },
         'prior': { # Training ranges of emulators
-                'k':[0.054232888,4.5135617],
-                'M1_z0_cen': [9.00004692, 1.29976369e+01], 
-                'M_c': [10.00264643, 1.59959142e+01], 
-                'beta': [-0.99969252, 6.99793930e-01], 
-                'eta': [-0.69881462, 6.99078333e-01], 
-                'expfactor':[0.270535,9.99021000e-01],
-                'f_b': [0.10034641, 4.99922698e-01], 
-                'theta_inn': [-1.99816647, -2.14770316e-04],
+                'k':[0.0001,20],
+                'M1_z0_cen': [9.000497821926116, 12.997892823056496], 
+                'M_c': [10.009180624129629, 15.99716430647626], 
+                'beta': [-0.9967784660541272, 0.6992383181501483], 
+                'eta': [-0.6977833279473113, 0.1991947243758576], 
+                'expfactor':[0.24105850724670164,1.0104795126675927],
+                'theta_inn': [-1.9998000600318366, -0.00020501523840121827],
+                'Omega_m': [0.23008603805291986, 0.39969071100893877],
+                'Omega_b': [0.04000982924130305, 0.059994733919925755],
+                'sigma8': [0.7300666536240268, 0.8999825383034264],
                 'theta_out': [0, 0.42],
                 'M_inn': [9, 13.5],
             },
         'powerspec_baryonification_type': 'user' # Baryionification model for powerspectrum. Options are 'baccoemu_boost', 'user', 'None'
 }
 
-non_linear_powerspectrum_fname = '/Users/pierreburger/GitHub/threepoint_py/emulators/NN_emulator_PCA6_0.95_300_400n_paired_comb/'
-          
-
+non_linear_powerspectrum_fname = '/Users/pierreburger/GitHub/threepoint_py/emulators/NN_emulator_PCA6_0.95_300_400n_paired_comb/'      
+  
 
 from scipy.interpolate import CubicSpline
 zm = 0.9
 z0 = zm/np.sqrt(2)
-step = 0.05
-z = np.arange(0,2.63,step) + step/2
+step = 0.0001
+z = np.arange(0,3,step) + step/2
 
 nz = (z/z0)**2*np.exp(-(z/z0)**(3/2))
 nz = nz/np.sum(nz)
@@ -59,7 +60,7 @@ recompute = False
 def compute_Map2(para):
     print(para)
     
-    fname = Path(f'outputs/Map2/Map2_{int(para[8])}.npy')
+    fname = Path(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map2/Map2_DMO_{int(para[8])}.npy')
     if((recompute)or(fname.exists()==False)):
         
         baryon_parameters = { # Parameters for the baryonification
@@ -75,17 +76,17 @@ def compute_Map2(para):
 
         # Setting up cosmology and doing precomputations of non-linear regime
 
-        cosmo=threepoint_py.cosmology_numba(h=0.681, sigma8=para[2], OmB=para[1], OmC=para[0], nS=0.967, w=-1.0, OmL=1-para[0]-para[1], # Cosmological parameters
-                                            zmax=2.63, # Maximal redshift
+        cosmo=threepoint_py.cosmology_numba(h=0.681, sigma8=para[2], OmB=para[1], OmC=para[0]-para[1], nS=0.967, w=-1.0, OmL=1-para[0], # Cosmological parameters-
+                                            zmax=3, # Maximal redshift
                                             baryon_dict=baryon_dict, # Baryonification settings
                                             baryon_parameters=baryon_parameters, # Baryonification parameters
-                                            powerspec='baccoemu', powerspec_type='non_linear', # Power spec settings
+                                            powerspec='halofit', powerspec_type='non_linear', # Power spec settings
                                             non_linear_powerspectrum_fname=non_linear_powerspectrum_fname# Power spec settings
                                             )
 
             
         
-        cosmo.baryonify=True
+        cosmo.baryonify=False
         cosmo.powerspec_baryonification_type = 'user' # Set Bacco boost
         lim_noBaryons=threepoint_py.limber(cosmo, nzs)
         
@@ -99,9 +100,9 @@ def compute_Map2(para):
                 Map2.append(apStat_noBaryons.Map2(theta, tomo1=0, tomo2=0))
         Map2 = np.array(Map2)
 
-        np.save(f'outputs/Map2/Map2_{int(para[8])}',Map2)
+        np.save(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map2/Map2_DMO_{int(para[8])}',Map2)
     else:
-        Map2 = np.load(f'outputs/Map2/Map2_{int(para[8])}.npy')
+        Map2 = np.load(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map2/Map2_DMO_{int(para[8])}.npy')
         
     return Map2
 
@@ -113,22 +114,15 @@ if __name__ == "__main__":
 
     # List of inputs
     
-    params = np.load('outputs/params_4_emualtion_notomo.npy')
+    params = np.load('/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/params_4_emualtion_notomo.npz')
+    params = params['samples']
     params = np.append(params.T,[np.arange(0,params.shape[0])],axis=0).T
 
     # Create a pool with the number of available CPU cores
-    with mp.Pool(processes=5) as pool:
+    with mp.Pool(processes=15) as pool:
         results = pool.map(compute_Map2, params)
         
     
-    np.save('outputs/Map2_models_nell256',results)
+    np.save('/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map2_DMO_models_nell256',results)
     
 
-# params = np.load('outputs/params_4_emualtion_notomo.npy')
-# params = np.append(params.T,[np.arange(0,params.shape[0])],axis=0).T
-
-# results = []
-# for para in params:
-#     print(para)
-#     results.append(compute_Map2(para=para))
-# np.save('outputs/Map2',results)
