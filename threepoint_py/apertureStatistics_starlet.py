@@ -214,7 +214,7 @@ def integrand_Map3_helper_onTheFlyU(ell1, ell2, phi, theta1, theta2, theta3, bka
     return ell1 * ell2 * bk * result
 
 @njit
-def integrand_Map2_helper_interpolatedU(ell, theta, pkappas, ell_values, us, eta_values):
+def integrand_Map2_helper_interpolatedU(ell, theta, pkappas, ell_values, us, eta_values, shapenoise):
     """
     Computes the integrand for the second-order aperture mass (Map2) statistic using interpolated U-filters.
 
@@ -235,9 +235,9 @@ def integrand_Map2_helper_interpolatedU(ell, theta, pkappas, ell_values, us, eta
     u = uHat_starlet_interpolated(ell*theta, eta_values, us)
 
 
-    return ell * pk * u * u
+    return ell * (pk+shapenoise) * u * u
 
-def integrand_Map2_helper_onTheFlyU(ell, theta, pkappas, ell_values, utype):
+def integrand_Map2_helper_onTheFlyU(ell, theta, pkappas, ell_values, utype, shapenoise):
     """
     Computes the integrand for the second-order aperture mass (Map2) statistic using U-filters computed on the fly.
 
@@ -264,7 +264,7 @@ def integrand_Map2_helper_onTheFlyU(ell, theta, pkappas, ell_values, utype):
     else:
         raise ValueError("utype needs to be 'analytical' or 'numerical'")
     
-    return ell * pk * result
+    return ell * (pk+shapenoise) * result
 
 
 
@@ -531,7 +531,7 @@ class apertureStatistics_starlet:
         return pkappa_grid
 
 
-    def integrand_Map2(self, ell, theta, tomo1, tomo2, utype):
+    def integrand_Map2(self, ell, theta, tomo1, tomo2, utype, shapenoise):
         """
         Calculates the integrand for the second-order aperture mass (Map2) statistic.
 
@@ -548,13 +548,13 @@ class apertureStatistics_starlet:
         combi=f"{tomo1}-{tomo2}"
 
         if utype=="interpolated":
-            return integrand_Map2_helper_interpolatedU(ell, theta, self.pkappas[combi], self.ell_values, self.us, self.etas)
+            return integrand_Map2_helper_interpolatedU(ell, theta, self.pkappas[combi], self.ell_values, self.us, self.etas, shapenoise)
         elif (utype=="numerical") or (utype=="analytical"):
-            return integrand_Map2_helper_onTheFlyU(ell, theta, self.pkappas[combi], self.ell_values, utype)
+            return integrand_Map2_helper_onTheFlyU(ell, theta, self.pkappas[combi], self.ell_values, utype, shapenoise)
         else:
             raise ValueError("utype needs to be 'interpolated', 'analytical' or 'numerical'")
 
-    def Map2(self, theta, tomo1, tomo2, utype="interpolated"):
+    def Map2(self, theta, tomo1, tomo2, utype="interpolated", shapenoise=0):
         """
         Calculates the second-order aperture mass (Map2) statistic.
 
@@ -577,7 +577,7 @@ class apertureStatistics_starlet:
         
         # Wrapper function to pass the additional parameters
         def integrand_wrapper(ell):
-            return self.integrand_Map2(ell, theta, tomo1, tomo2, utype)
+            return self.integrand_Map2(ell, theta, tomo1, tomo2, utype, shapenoise)
         
         # Integration options
         opts = {'epsrel': Map2_epsrel, 'limit': 15}

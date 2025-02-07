@@ -1,6 +1,5 @@
 import numpy as np
 import os
-from scipy.interpolate import CubicSpline
 from scipy import interpolate
 from scipy.special import j0, jn_zeros
 from scipy.special import roots_legendre
@@ -32,9 +31,7 @@ def integrand_En_helper(ell, pkappas, ell_values, W):
     float
         The result of the integrand computation.
     """
-    # pk = custom_interpolate_1d(ell_values, pkappas, ell)
     pk = 10**custom_interpolate_1d(ell_values, pkappas, np.log10(ell))  
-    # print(ell, pk, W)
     return ell * pk * W
 
 class cosebis:
@@ -181,7 +178,6 @@ class cosebis:
                 t*=(zs-roots[i])
             
 
-            # self.Ts[n] = CubicSpline(thetas_rad, t)
             self.Ts[n]  = interpolate.interp1d(x=thetas_rad,y=t,kind='linear')
             
 

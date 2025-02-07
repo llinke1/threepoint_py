@@ -31,9 +31,7 @@ def integrand_xipm_helper(ell, pkappas, ell_values, J04):
     float
         The result of the integrand computation.
     """
-    # pk = custom_interpolate_1d(ell_values, pkappas, ell)
     pk = 10**custom_interpolate_1d(ell_values, pkappas, np.log10(ell))  
-    # print(ell, pk, W)
     return ell * pk * J04
 
 class xipm:

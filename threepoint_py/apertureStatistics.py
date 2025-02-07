@@ -1,13 +1,11 @@
 import numpy as np
-import scipy.special as sp
-import mpmath as mp
+
 from scipy import integrate
 from numba import njit
 from .constants import *
 from tqdm import tqdm  # For progress bars
 
 from .utility import *
-
 
 @njit
 def uHat(eta):
@@ -83,7 +81,7 @@ def integrand_Map3_helper(ell1, ell2, phi, theta1, theta2, theta3, bkappas, ell1
 
 
 @njit
-def integrand_Map2_helper(ell, theta, pkappas, ell_values):
+def integrand_Map2_helper(ell, theta, pkappas, ell_values, shapenoise):
     """
     Computes the integrand for the second-order aperture mass statistic (Map2) using 
     linear interpolation on a 1D grid of `pkappa` values.
@@ -116,7 +114,7 @@ def integrand_Map2_helper(ell, theta, pkappas, ell_values):
     pk = 10**custom_interpolate_1d(ell_values, pkappas, np.log10(ell))    
     # pk = custom_interpolate_1d(ell_values, pkappas, ell)    
 
-    return ell * pk * uHat(ell * theta) **2
+    return ell * (pk+shapenoise) * uHat(ell * theta) **2
 
 
 
@@ -153,7 +151,8 @@ class apertureStatistics:
         Grid values used for power spectrum interpolation.
     """
 
-    def __init__(self, limber, precomputeBispectra=True, precomputePowerspectra=True, z_points=200, nell = 20, nphi = 20, ell_min = 1, ell_max = 20000, phi_min = 0, phi_max = np.pi) -> None:
+    def __init__(self, limber, precomputeBispectra=True, precomputePowerspectra=True, z_points=200, nell = 20, nphi = 20, 
+                 ell_min = 1, ell_max = 20000, phi_min = 0, phi_max = np.pi) -> None:
         """
         Initializes apertureStatistics, setting up tomography bin configurations and 
         optionally precomputing bispectrum and power spectrum grids.
@@ -215,7 +214,7 @@ class apertureStatistics:
             for tomo2 in range(tomo1, self.Ntomos):
                 for tomo3 in tqdm(range(tomo2, self.Ntomos), desc=f"preparing tomo {tomo1}-{tomo2}"):
                     combi=f"{tomo1}-{tomo2}-{tomo3}"
-                    ## making use of the symmetrie that B is symetric in from 0 pi and and then from pi two 2pi.
+                    ## making use of the symmetry that B is symetric in from 0 pi and and then from pi two 2pi.
                     self.bkappas[combi] = self.precompute_bkappa(self.ell1_values, self.ell2_values, self.phi_values, tomo1, tomo2, tomo3)
            
         self.ell1_values = np.log10(self.ell1_values)
@@ -255,9 +254,10 @@ class apertureStatistics:
                     bkappa_grid[i, j, k] = self.limber.bispectrum_projected_simps(ell1, ell2, ell3, tomo1, tomo2, tomo3, z_points=self.z_points)
                     bkappa_grid[j, i, k] = bkappa_grid[i, j, k]
 
+        bkappa_grid[np.where(bkappa_grid<=0)]=np.min(bkappa_grid[np.where(bkappa_grid>0)])/10 # Assign smallest positive value of bkappa divided by 10 to values that are negative
         bkappa_grid = np.log10(bkappa_grid)
-        bkappa_grid[np.where(np.isnan(bkappa_grid))]=0.0
-        bkappa_grid[np.where(np.isinf(bkappa_grid))]=0.0
+        bkappa_grid[np.where(np.isnan(bkappa_grid))]=0.0 #Get rid of nans
+        bkappa_grid[np.where(np.isinf(bkappa_grid))]=0.0 #Get rid of infs
         
         return bkappa_grid
     
@@ -372,9 +372,9 @@ class apertureStatistics:
             1D array of computed `pkappa` values for the specified tomography combination.
         """
 
-        # Compute bkappa values on the grid
+        # Compute pkappa values on the grid
         pkappa_grid = self.limber.powerspectrum_projected(ell_values, tomo1, tomo2)
-        
+        pkappa_grid[np.where(pkappa_grid<=0)]=np.min(pkappa_grid[np.where(pkappa_grid>0)])/10
         pkappa_grid = np.log10(pkappa_grid)
         pkappa_grid[np.where(np.isnan(pkappa_grid))]=0.0
         pkappa_grid[np.where(np.isinf(pkappa_grid))]=0.0
@@ -382,7 +382,7 @@ class apertureStatistics:
         return pkappa_grid
 
 
-    def integrand_Map2(self, ell, theta, tomo1, tomo2):
+    def integrand_Map2(self, ell, theta, tomo1, tomo2, shapenoise):
         """
         Calculates the integrand for the second-order aperture mass (Map2) statistic.
 
@@ -402,10 +402,10 @@ class apertureStatistics:
         """
         combi=f"{tomo1}-{tomo2}"
 
-        return integrand_Map2_helper(ell, theta, self.pkappas[combi], self.ell_values)
+        return integrand_Map2_helper(ell, theta, self.pkappas[combi], self.ell_values, shapenoise)
 
 
-    def Map2(self, theta, tomo1, tomo2):
+    def Map2(self, theta, tomo1, tomo2, shapenoise=0):
         """
         Calculates the second-order aperture mass (Map2) statistic.
 
@@ -415,6 +415,8 @@ class apertureStatistics:
             Aperture radius in radians.
         tomo1, tomo2 : int
             Tomography bin indices.
+        shapenoise : float
+            Value of white noise added to power spectrum (i.e. sigma²/neff)
 
         Returns
         -------
@@ -427,7 +429,7 @@ class apertureStatistics:
         
         # Wrapper function to pass the additional parameters
         def integrand_wrapper(ell):
-            return self.integrand_Map2(ell, theta, tomo1, tomo2)
+            return self.integrand_Map2(ell, theta, tomo1, tomo2, shapenoise)
         
         # Integration options
         opts = {'epsrel': Map2_epsrel, 'limit': 15}
