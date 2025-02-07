@@ -622,12 +622,8 @@ class cosmology_numba:
         zmin=0,
         zmax=3,
         zbins=256,
-        
         powerspec = 'baccoemu',
         powerspec_type = 'non_linear',
-        
-        non_linear_powerspectrum_fname = '',
-        
         baryon_dict = None,
         baryon_parameters = None,
         baryonify = False,
@@ -673,9 +669,9 @@ class cosmology_numba:
             warnings.warn("No powerspectrum model is set.")
         elif self.powerspec_model == 'baccoemu':
             self.emulator=baccoemu.Matter_powerspectrum()
-            
-            #self.emulator = baccoemu.Matter_powerspectrum(nonlinear_emu_path=non_linear_powerspectrum_fname, nonlinear_emu_details='details.pickle')
-            
+        elif self.powerspec_model == 'halofit':           
+            self.cosmo_ccl = ccl.Cosmology(Omega_c =self.OmC, Omega_b = self.OmB, h = self.h, sigma8 = self.sigma8, n_s = self.nS)
+            self.emulator=baccoemu.Matter_powerspectrum()           
         else:
             raise ValueError(f"{self.powerspec_model} not allowed as option for powerspectrum")
         
