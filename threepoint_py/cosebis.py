@@ -1,6 +1,5 @@
 import numpy as np
 import os
-from scipy.interpolate import CubicSpline
 from scipy import interpolate
 from scipy.special import j0, jn_zeros
 from scipy.special import roots_legendre
