@@ -926,7 +926,7 @@ class cosmology_numba:
                     elif(np.sum(mask)>1): # If there are multiple ks, vectorized calculation of Pk
                         _, pk[mask] = self.emulator.get_nonlinear_pk(k=(k[mask]), baryonic_boost=False, **params_bacco)
                     else:
-                        raise ValueError("This should never happen, but np.sum(mask) is smaller than 1!")
+                        pass
                 else:
                     warnings.warn("You are requesting the Bacco linear or non-linear power spectrum at k's and a's where the emulator is not defined. \
                                   I am setting the value to zero.")
