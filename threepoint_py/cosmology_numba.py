@@ -709,17 +709,25 @@ class cosmology_numba:
         Checks if the baryon parameters are within the prior ranges defined in baryon_dict.
 
         Raises:
-            ValueError: If any baryon parameter or f_b is out of range.
+            ValueError: If any baryon parameter, Omega_m, Omega_b, or sigma8 is out of range.
         """
     
-        if((self.f_b<self.baryon_dict['prior']['f_b'][0])
-           or(self.f_b>self.baryon_dict['prior']['f_b'][1])):
-            raise ValueError(f'f_b out of range ['+str(self.baryon_dict['prior']['f_b'][0])+','+str(self.baryon_dict['prior']['f_b'][1])+']')
+        if((self.OmM<self.baryon_dict['prior']['Omega_m'][0])
+           or(self.OmM>self.baryon_dict['prior']['Omega_m'][1])):
+            raise ValueError('Om ='+str(self.OmM)+' out of range ['+str(self.baryon_dict['prior']['Omega_m'][0])+','+str(self.baryon_dict['prior']['Omega_m'][1])+']')
         
+        if((self.OmB<self.baryon_dict['prior']['Omega_b'][0])
+           or(self.OmB>self.baryon_dict['prior']['Omega_b'][1])):
+            raise ValueError('Ob ='+str(self.OmB)+' out of range ['+str(self.baryon_dict['prior']['Omega_b'][0])+','+str(self.baryon_dict['prior']['Omega_b'][1])+']')
+        
+        if((self.sigma8<self.baryon_dict['prior']['sigma8'][0])
+           or(self.sigma8>self.baryon_dict['prior']['sigma8'][1])):
+            raise ValueError('simga8 ='+str(self.sigma8)+' out of range ['+str(self.baryon_dict['prior']['sigma8'][0])+','+str(self.baryon_dict['prior']['sigma8'][1])+']')
+             
         for name in self.baryon_parameters.keys():
             if((self.baryon_parameters[name]<self.baryon_dict['prior'][name][0])
                or(self.baryon_parameters[name]>self.baryon_dict['prior'][name][1])):
-                raise ValueError(name+' out of range ['+str(self.baryon_dict['prior'][name][0])+','+str(self.baryon_dict['prior'][name][1])+']')
+                raise ValueError(name+'='+str(self.baryon_parameters[name])+' out of range ['+str(self.baryon_dict['prior'][name][0])+','+str(self.baryon_dict['prior'][name][1])+']')
             
         print('All baryon parameters inside training range')
         
