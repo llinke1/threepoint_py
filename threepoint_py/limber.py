@@ -67,7 +67,7 @@ class limber:
         self.ps=self.calculatePs(nzs)
 
         # Get interpolated gs
-        self.gs=self.calculateGs()
+        self.gs=self.calculateGs(nzs)
 
         self.AIA=AIA
         self.eta=eta
@@ -81,29 +81,40 @@ class limber:
         ----------
         nzs : array
             2D array of redshift values and distributions for each tomographic 
-            bin.
+            bin. Should be of form [[zlow1, zhigh1, n1], [zlow2, zhigh2, n2], ...]
 
         Returns:
         -------
         ps : list of function
-            List of interpolating functions for p(z) in each tomographic bin.
+            List of functions for p(z) in each tomographic bin (Stepwise!).
         """
         ps=[]
+
         for i in range(self.Ntomo):
-            zs=nzs[i][0]
-            n_redshift_bins=len(zs)
-            dz=(zs[-1]-zs[0])/n_redshift_bins
 
+            zlow=nzs[i][0]
+            zhigh=nzs[i][1]
+            nz=nzs[i][2]
 
-            nz=nzs[i][1]
+            dzs=zhigh-zlow
 
-            norm=np.sum(nz)*dz
+            norm=np.sum(nz*dzs)
             nz/=norm
-            ps.append(interp1d(zs, nz, fill_value=(0,0), bounds_error=False))
+
+            # Define function capturing current values
+            def p(z, nz=nz, zlow=zlow, zhigh=zhigh):
+                mask = (zlow <= z) & (z < zhigh)  # Excludes z == zhigh
+                values = nz[mask]
+                if values.size>0:
+                    return values[0]
+                else:
+                    raise ValueError("You are requesting the p(z) at z values outside of the provided ones.")
+            
+            ps.append(np.vectorize(p))
         return ps
 
 
-    def calculateGs(self):
+    def calculateGs(self, nzs):
         """
         Computes the lensing efficiency functions for each tomographic bin.
         
@@ -116,36 +127,40 @@ class limber:
         gs : list of function
             List of interpolating functions for g(z) in each tomographic bin.
         """
-#        zs=nzs[0]
+
         if not hasattr(self, 'ps'):
             raise AttributeError("Cannot compute Gs because Ps have not yet been computed. Call calculatePs first!")
-
-        n_redshift_bins=256 #len(zs)
-        zs=np.linspace(self.zmin, self.zmax, n_redshift_bins)
-        dz=(zs[-1]-zs[0])/n_redshift_bins
-
-        f_K_array=self.cosmo.fk(zs)
-        f_K_array_inv=1.0/f_K_array
 
         gs=[]
 
         for i in range(self.Ntomo):
-            # nz=nzs[i+1]
-            # norm=np.sum(nz)*dz
-            # nz/=norm
-            nz=self.ps[i](zs)
-            g_array=np.zeros(n_redshift_bins)
-            for j in range(n_redshift_bins):
-                f_K_diff = f_K_array[j:] - f_K_array[j]
-                nz_znow = nz[j:]
 
-                integrand = nz_znow * f_K_diff * f_K_array_inv[j:]
-                trapezoidal_sum = np.sum(integrand) - 0.5 * (integrand[0] + integrand[-1])
+            zlow=nzs[i][0]
+            zhigh=nzs[i][1]
+            zmid=0.5*(zhigh+zlow)
+            dzs=zhigh-zlow
 
-                g_array[j] = trapezoidal_sum * dz    
-            
-            g_array=np.nan_to_num(g_array) # Replace nans with zero. This happens for z=0.
-            gs.append(interp1d(zs, g_array, fill_value=(0,0), bounds_error=False))
+
+            f_K_array=self.cosmo.fk(zmid)
+
+            N=len(zlow)
+            g_array=np.zeros(N)
+            for j in range(N):
+                for k in range(j, N):
+                    g_array[j]+=dzs[k]*self.ps[i](zmid[k])*(1-f_K_array[j]/f_K_array[k])
+
+
+            # Define function capturing current values
+            def g(z, g_array=g_array, zlow=zlow, zhigh=zhigh):
+                mask = (zlow <= z) & (z < zhigh)  # Excludes z == zhigh
+                values = g_array[mask]
+                if values.size>0:
+                    return values[0]
+                else:
+                    raise ValueError("You are requesting the g(z) at z values outside of the provided ones.")
+
+            gs.append(np.vectorize(g))
+
         return gs
     
 
