@@ -4,7 +4,7 @@ import scipy.integrate as integrate
 from .cosmopower_NN import cosmopower_NN 
 from numba import njit
 import baccoemu
-
+import pyccl as ccl
 
 from .constants import *
 import warnings
