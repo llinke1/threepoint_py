@@ -1012,7 +1012,7 @@ class cosmology_numba:
         zarr = np.linspace(zmin, zmax, zbins)
         if verbose:
             print("Currently setting up D1")
-        D1_arr = np.array([lgr_(z, self.OmM, self.OmL, self.w) for z in zarr] )/ lgr_(0.0, self.OmM, self.OmL, self.w)#).flatten()
+        D1_arr = np.array([lgr_(z, self.OmM, self.OmL, self.w) for z in zarr] )/ lgr_(0.0, self.OmM, self.OmL, self.w)
         D1_arr = D1_arr.reshape(-1,)
         if verbose:
             print("Currently setting up r_sigma")
@@ -1086,14 +1086,16 @@ class cosmology_numba:
 
                 bispec_baryon_correction[mask] = self.bispectra_baryonification.rescaled_predictions_np(params).flatten()
             else:
-                warnings.warn(f"You are requesting baryonification at ks or zs outside of the emulator range. The baryon correction is set to unity here.")
+                warnings.warn(f"You are requesting baryonification at ks or zs outside of the emulator range. \
+                              The baryon correction is set to unity here.")
 
         bispec = np.zeros_like(z)
         for i in range(len(z)):
             if z[i] > 10.0:
                 bispec[i] = bispec_tree_(k1[i], k2[i], k3[i], D1_[i], self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS)
             else:
-                bispec[i] = bispec_(k1[i], k2[i], k3[i], z[i], D1_[i], r_sigma_[i], n_eff_[i], self.sigma8, self.nS, self.h, self.OmC, self.OmM, self.OmB, self.OmL, self.w, self.norm_P)
+                bispec[i] = bispec_(k1[i], k2[i], k3[i], z[i], D1_[i], r_sigma_[i], n_eff_[i], self.sigma8, self.nS, self.h, self.OmC, \
+                                    self.OmM, self.OmB, self.OmL, self.w, self.norm_P)
 
         bispec *= bispec_baryon_correction
 
@@ -1147,19 +1149,25 @@ class cosmology_numba:
                     
         
         bispec_baryon_correction = np.ones_like(z)
-        if(self.baryonify):
-            mask = (z<self.baryon_zmax)&(z>=self.baryon_zmin)&(k1>self.baryon_kmin)&(k2>self.baryon_kmin)&(k3>self.baryon_kmin)&(k1<self.baryon_kmax)&(k2<self.baryon_kmax)&(k3<self.baryon_kmax)
+        if self.baryonify:
+            mask = (
+                    (k1 > self.baryon_kmin) & (k2 > self.baryon_kmin) & (k3 > self.baryon_kmin) &
+                    (k1 < self.baryon_kmax) & (k2 < self.baryon_kmax) & (k3 < self.baryon_kmax)
+                )
+            if np.any(mask):
+                bispec_baryon_correction[mask] = 1 
+
             params = self.input_baryon_params_multiplez(kvalues = np.array([k1[mask], k2[mask], k3[mask]]), z=z[mask], type='bispec')
             bispec_baryon_correction[mask] = self.bispectra_baryonification.rescaled_predictions_np(params).flatten()
-            
-        
+           
         bispec = []
         for i in range(len(z)):
             if z[i] > 10.0:
                 bispec.append(bispec_tree_(k1[i], k2[i], k3[i], D1_[i], self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS))
 
             else:
-                bispec.append(bispec_(k1[i], k2[i], k3[i], z[i], D1_[i], r_sigma_[i], n_eff_[i], self.sigma8, self.nS, self.h, self.OmC, self.OmM, self.OmB, self.OmL, self.w, self.norm_P))
+                bispec.append(bispec_(k1[i], k2[i], k3[i], z[i], D1_[i], r_sigma_[i], n_eff_[i], self.sigma8, self.nS, self.h, self.OmC, \
+                                      self.OmM, self.OmB, self.OmL, self.w, self.norm_P))
         
         return np.array(bispec)*bispec_baryon_correction
 
@@ -1220,11 +1228,7 @@ class cosmology_numba:
         # Assuming `cosmo` is an instance with required parameters set:
         hubble_inverse = cosmo.Einv(z=0.5)
         """
-        return 1 / (
-            np.sqrt(self.OmM * pow(1 + z, 3) 
-                    + self.OmL * pow(1 + z, 3 
-                                     * (1.0 + self.w)))
-        )
+        return 1 / ( np.sqrt(self.OmM * pow(1 + z, 3) + self.OmL * pow(1 + z, 3 * (1.0 + self.w))))
 
     def om_m_of_z(self, z):
         """
