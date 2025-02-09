@@ -3,6 +3,8 @@ from helperFunctions import load_lhs_from_file, parallel_getMap3
 import numpy as np
 import os
 
+
+# THIS NEEDS TO BE REPLACED BY THE ACTUAL N(Z)!!!
 # Setting up redshift distribution n(z) - just a Gaussian around z=1
 z=np.linspace(0.001, 1.5, 256)
 z_low=z[:-1]
