@@ -10,7 +10,7 @@ z_high=z[1:]
 z_mid=0.5*(z_low+z_high)
 
 nz=np.exp(-(z_mid-1)**2/0.2**2)
-nzs=[[z_low, z_high, nz],[z_low, z_high, nz],[z_low, z_high, nz],[z_low, z_high, nz],[z_low, z_high, nz],[z_low, z_high, nz]] # Array with n(zs) for all tomographic bins
+nzs=[[z_low, z_high, nz],[z_low, z_high, nz]] # Array with n(zs) for all tomographic bins
 
 
 emulatorpath=os.path.abspath('../emulators/') # Path to trained emulators
@@ -44,3 +44,5 @@ if __name__ == "__main__":
     mp.set_start_method("spawn")  # Ensure proper CUDA initialization
 
     results = parallel_getMap3(parameter_list=parameter_list, nzs=nzs, baryon_dict=baryon_dict)
+
+    np.save("results.npy", results)
