@@ -36,7 +36,6 @@ class limber:
             self,
             cosmo,
             nzs,
-            AIA=None,
             eta=0.0,
             deltaZs=None
     ):
@@ -75,7 +74,7 @@ class limber:
         # Get interpolated gs
         self.gs=self.calculateGs(nzs,deltaZs)
 
-        self.AIA=AIA
+        self.AIA=self.cosmo.AIA
         self.eta=eta
 
     def calculatePs(self, nzs, deltaZs):
