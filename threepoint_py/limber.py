@@ -36,7 +36,6 @@ class limber:
             self,
             cosmo,
             nzs,
-            eta=0.0,
             deltaZs=None
     ):
         """
@@ -74,14 +73,14 @@ class limber:
         # Get interpolated gs
         self.gs=self.calculateGs(nzs,deltaZs)
 
-        self.AIA=self.cosmo.AIA
-        self.eta=eta
+        self.AIA=self.cosmo.A_IA
+        self.eta=self.cosmo.eta
 
     def redshiftScaling_AIA(self, z, zp=0.3):
         if self.eta==0:
             return 1
         else:
-            return np.power((1+z)/(1+zp))
+            return np.power((1+z)/(1+zp), self.eta)
 
     def calculatePs(self, nzs, deltaZs):
         """
