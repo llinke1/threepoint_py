@@ -6,3 +6,5 @@ test/
 *.npy
 nofz/
 outputs/
+*__pycache__*
+*.json
