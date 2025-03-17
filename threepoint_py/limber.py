@@ -36,7 +36,10 @@ class limber:
             self,
             cosmo,
             nzs,
-            deltaZs=None
+            deltaZs=None,
+            frs=None,
+            Mhs=None,
+            beta=1
     ):
         """
         Initializes the Limber class with cosmological parameters, redshift 
@@ -76,11 +79,30 @@ class limber:
         self.AIA=self.cosmo.A_IA
         self.BIA=self.cosmo.B_IA
 
+        if frs is None:
+            self.frs=np.zeros(len(nzs))
+        else:
+            self.frs=frs
+
+        if Mhs is None:
+            self.Mhs=np.zeros(len(nzs))
+        else:
+            self.Mhs=Mhs
+        
+        self.beta=beta
+
+
     def redshiftScaling_AIA(self, z, zp=0.3):
         if self.BIA==0:
             return 1
         else:
             return 1+self.BIA*(1+z)/(1+zp)
+        
+    def massScaling_AIA(self, fr=0, Mh=0, beta=1, Mp=10**13.5):
+        if fr==0:
+            return 1
+        else:
+            return fr*(Mh/Mp)**beta
 
     def calculatePs(self, nzs, deltaZs):
         """
@@ -423,6 +445,7 @@ class limber:
         prefactor = np.zeros_like(z)  # Initialize the result array
         mask = z < 1e-7  # Mask for small z values
         redshiftScaling=self.redshiftScaling_AIA(z)
+        massScaling=self.massScaling_AIA(self.frs[tomo3], self.Mhs[tomo3], self.beta)
 
 
         if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
@@ -443,7 +466,7 @@ class limber:
 
         D=self.cosmo.D1(z)
         rho=self.cosmo.om_m_of_z(z)*rho_critical
-        fIA=-self.AIA*C1*rho/D*redshiftScaling
+        fIA=-self.AIA*C1*rho/D*redshiftScaling*massScaling
 
         prefactor=pre1*pre2*pre3/f_K*fIA
         prefactor[mask] = 0
@@ -462,6 +485,8 @@ class limber:
         mask = z < 1e-7  # Mask for small z values
 
         redshiftScaling=self.redshiftScaling_AIA(z)
+        massScaling1=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
+        massScaling2=self.massScaling_AIA(self.frs[tomo3], self.Mhs[tomo3], self.beta)
 
 
         if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
@@ -484,7 +509,7 @@ class limber:
         rho=self.cosmo.om_m_of_z(z)*rho_critical
         fIA=-self.AIA*C1*rho/D*redshiftScaling
 
-        prefactor=pre1*pre2*pre3/f_K/dchi_dz*fIA*fIA
+        prefactor=pre1*pre2*pre3/f_K/dchi_dz*fIA*fIA*massScaling1*massScaling2
         prefactor[mask] = 0
 
         # Return scalar if the input was scalar
@@ -499,6 +524,10 @@ class limber:
         prefactor = np.zeros_like(z)  # Initialize the result array
         mask = z < 1e-7  # Mask for small z values
         redshiftScaling=self.redshiftScaling_AIA(z)
+        massScaling1=self.massScaling_AIA(self.frs[tomo1], self.Mhs[tomo1], self.beta)
+        massScaling2=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
+        massScaling3=self.massScaling_AIA(self.frs[tomo3], self.Mhs[tomo3], self.beta)
+
 
 
         if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
@@ -522,7 +551,7 @@ class limber:
         rho=self.cosmo.om_m_of_z(z)*rho_critical
         fIA=-self.AIA*C1*rho/D*redshiftScaling
 
-        prefactor=pre1*pre2*pre3/f_K/dchi_dz**2*fIA*fIA*fIA
+        prefactor=pre1*pre2*pre3/f_K/dchi_dz**2*fIA*fIA*fIA*massScaling1*massScaling2*massScaling3
         prefactor[mask] = 0
 
         # Return scalar if the input was scalar
@@ -701,6 +730,7 @@ class limber:
             return 0
         
         redshiftScaling=self.redshiftScaling_AIA(z)
+        massScaling=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
 
         # if (ell <= 1e-10):
         #     return 0
@@ -718,7 +748,7 @@ class limber:
 
         D=self.cosmo.D1(z)
         rho=self.cosmo.om_m_of_z(z)*rho_critical
-        fIA=-self.AIA*C1*rho/D*redshiftScaling
+        fIA=-self.AIA*C1*rho/D*redshiftScaling*massScaling
 
         return pre1*pre2*fIA
     
@@ -749,6 +779,8 @@ class limber:
             return 0
         
         redshiftScaling=self.redshiftScaling_AIA(z)
+        massScaling1=self.massScaling_AIA(self.frs[tomo1], self.Mhs[tomo1], self.beta)
+        massScaling2=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
 
         # if (ell <= 1e-10):
         #     return 0
@@ -766,7 +798,7 @@ class limber:
 
         D=self.cosmo.D1(z)
         rho=self.cosmo.om_m_of_z(z)*rho_critical
-        fIA=-self.AIA*C1*rho/D*redshiftScaling
+        fIA=-self.AIA*C1*rho/D*redshiftScaling*massScaling1*massScaling2
 
         return pre1*pre2/dchi_dz*fIA*fIA
     
