@@ -9,7 +9,7 @@ from .constants import *
 
 class apertureStatistics_z_dependent:
 
-    def __init__(self, cosmo, ell_min = 1, ell_max = 2000) -> None:
+    def __init__(self, cosmo, ell_min = 1, ell_max = 20000) -> None:
         
         self.cosmo=cosmo
 
@@ -42,7 +42,7 @@ class apertureStatistics_z_dependent:
     
         ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
 
-        chi=self.cosmo.calc_fk(z)
+        chi=self.cosmo.fk(z)
 
         B=self.cosmo.bispec(ell1/chi, ell2/chi, ell3/chi, z)
 
