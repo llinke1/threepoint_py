@@ -453,8 +453,7 @@ def window_(x, i):
             3 * (x * x - 3) * np.sin(x) + 9 * x * np.cos(x)
         ) / x**4  # 1st derivative top hat
     else:
-        print("Window function not defined")
-        return -1
+        raise ValueError("Window function not defined")
 
 @njit(fastmath=True)
 def sigmam_(r, j, h, OmC, OmM, OmB, norm_P, nS, sigma8, eps=1e-4):
@@ -626,7 +625,8 @@ class cosmology_numba:
         baryon_dict = None,
         baryon_parameters = None,
         baryonify = False,
-        do_precomputations = True
+        do_precomputations = True,
+        verbose=True
     ):
         """
         Initializes the cosmology_numba class with the given cosmological parameters.
@@ -665,15 +665,16 @@ class cosmology_numba:
         
         self.powerspec_model = powerspec
         self.powerspec_type = powerspec_type
+        self.verbose=verbose
         
         
         if self.powerspec_model == None:
             warnings.warn("No powerspectrum model is set.")
         elif self.powerspec_model == 'baccoemu':
-            self.emulator=baccoemu.Matter_powerspectrum()
+            self.emulator=baccoemu.Matter_powerspectrum(verbose=self.verbose)
         elif self.powerspec_model == 'halofit':           
             self.cosmo_ccl = ccl.Cosmology(Omega_c =self.OmC, Omega_b = self.OmB, h = self.h, sigma8 = self.sigma8, n_s = self.nS)
-            self.emulator=baccoemu.Matter_powerspectrum()           
+            self.emulator=baccoemu.Matter_powerspectrum(verbose=self.verbose)           
         else:
             raise ValueError(f"{self.powerspec_model} not allowed as option for powerspectrum")
         
@@ -704,6 +705,11 @@ class cosmology_numba:
 
         if do_precomputations:
             self.precomputations(zmin, zmax, zbins)
+        else:
+            if verbose:
+                print("Only precompute f_k and D1")
+            self.precomputeD1(zmin, zmax, zbins)
+            self.precomputeFK(zmin, zmax, zbins)
 
 
     def check_prior(self):
@@ -730,8 +736,9 @@ class cosmology_numba:
             if((self.baryon_parameters[name]<self.baryon_dict['prior'][name][0])
                or(self.baryon_parameters[name]>self.baryon_dict['prior'][name][1])):
                 raise ValueError(name+'='+str(self.baryon_parameters[name])+' out of range ['+str(self.baryon_dict['prior'][name][0])+','+str(self.baryon_dict['prior'][name][1])+']')
-            
-        print('All baryon parameters inside training range')
+        
+        if self.verbose:
+            print('All baryon parameters inside training range')
         
         
         
@@ -998,8 +1005,21 @@ class cosmology_numba:
         
 
 
+    def precomputeD1(self, zmin, zmax, zbins):
+        zarr = np.linspace(zmin, zmax, zbins)
+        D1_arr = np.array([lgr_(z, self.OmM, self.OmL, self.w) for z in zarr] )/ lgr_(0.0, self.OmM, self.OmL, self.w)
+        D1_arr = D1_arr.reshape(-1,)
+        self.D1=interp1d(zarr, D1_arr)
+        return D1_arr
     
-    def precomputations(self, zmin, zmax, zbins, verbose=True):
+    def precomputeFK(self, zmin, zmax, zbins):
+        zarr = np.linspace(zmin, zmax, zbins)
+        fk_arr = np.array([self.calc_fk(z) for z in zarr])
+        self.fk=interp1d(zarr, fk_arr, fill_value=0, bounds_error=False)
+        return fk_arr
+
+    
+    def precomputations(self, zmin, zmax, zbins):
         """
         Precomputes necessary values for the cosmological calculations over specified redshift range.
 
@@ -1012,37 +1032,36 @@ class cosmology_numba:
         self.norm_P = self.sigma8 / sigmam_(8.0, 0, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS, self.sigma8)
         
         zarr = np.linspace(zmin, zmax, zbins)
-        if verbose:
+
+        if self.verbose:
             print("Currently setting up D1")
-        D1_arr = np.array([lgr_(z, self.OmM, self.OmL, self.w) for z in zarr] )/ lgr_(0.0, self.OmM, self.OmL, self.w)
-        D1_arr = D1_arr.reshape(-1,)
-        if verbose:
+        D1_arr=self.precomputeD1(zmin, zmax, zbins)
+
+        if self.verbose:
             print("Currently setting up r_sigma")
         r_sigma_arr = np.array([calc_r_sigma_(D1, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS, self.sigma8) for D1 in D1_arr])
 
-        if verbose:
+        if self.verbose:
             print("Currently setting up n_eff")
         D1_sigmam_2 = D1_arr * np.array([sigmam_(r, 2, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS, self.sigma8) for r in r_sigma_arr])
         d1 = -2.0 * D1_sigmam_2**2
         n_eff_arr = -3.0 + 2.0 * D1_sigmam_2**2
-        if verbose:
+        if self.verbose:
             print("Currenty setting up ncur")
         ncur_arr = (
             d1 * d1
             + 4.0 * np.array([sigmam_(r, 3, self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS, self.sigma8) for r in r_sigma_arr]) * D1_arr**2
         )
 
-        if verbose:
+        if self.verbose:
             print("Currently setting up f_k(z)")
-        fk_arr = np.array([self.calc_fk(z) for z in zarr])
+        fk_arr = self.precomputeFK(zmin, zmax, zbins)
 
-        self.D1 = interp1d(zarr, D1_arr)
         self.r_sigma = interp1d(zarr, r_sigma_arr)
         self.n_eff = interp1d(zarr, n_eff_arr)
         self.ncur = interp1d(zarr, ncur_arr)
-        self.fk = interp1d(zarr, fk_arr, fill_value=0, bounds_error=False)
 
-        if verbose:
+        if self.verbose:
             print("Done with precomputations")
 
 

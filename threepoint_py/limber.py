@@ -175,7 +175,7 @@ class limber:
             dzs=zhigh-zlow
 
 
-            f_K_array=[self.cosmo.calc_fk(z) for z in zmid]
+            f_K_array=self.cosmo.fk(zmid)
 
             N=len(zlow)
             g_array=np.zeros(N)
@@ -223,7 +223,7 @@ class limber:
         """
         prefactor=self.prefactor_bkappa(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
 
-        f_K=self.cosmo.calc_fk(z)
+        f_K=self.cosmo.fk(z)
 
         bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
 
@@ -250,7 +250,7 @@ class limber:
         """
         prefactor=self.prefactor_bggi(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
 
-        f_K=self.cosmo.calc_fk(z)
+        f_K=self.cosmo.fk(z)
 
         bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
 
@@ -278,7 +278,7 @@ class limber:
         """
         prefactor=self.prefactor_bgii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
 
-        f_K=self.cosmo.calc_fk(z)
+        f_K=self.cosmo.fz(z)
 
         bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
 
@@ -306,7 +306,7 @@ class limber:
         """
         prefactor=self.prefactor_biii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
 
-        f_K=self.cosmo.calc_fk(z)
+        f_K=self.cosmo.fk(z)
 
         bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
 
@@ -451,8 +451,7 @@ class limber:
         g1=self.gs[tomo1](z)
         g2=self.gs[tomo2](z)
         p3=self.ps[tomo3](z)
-        f_K=self.cosmo.calc_fk(z)
-        
+        f_K = self.cosmo.fk(z)
         
         pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
         pre2= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g2
@@ -497,7 +496,7 @@ class limber:
         g1=self.gs[tomo1](z)
         p2=self.ps[tomo2](z)
         p3=self.ps[tomo3](z)
-        f_K=self.cosmo.calc_fk(z)
+        f_K = self.cosmo.fk(z)
         dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
 
         pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
@@ -544,7 +543,7 @@ class limber:
         p1=self.ps[tomo1](z)
         p2=self.ps[tomo2](z)
         p3=self.ps[tomo3](z)
-        f_K=self.cosmo.calc_fk(z)
+        f_K = self.cosmo.fk(z)
         dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
 
         
@@ -643,9 +642,7 @@ class limber:
         mask = prefactor>0
         
         result = np.zeros_like(z)
-
-        f_K=self.cosmo.calc_fk(z[mask])
-
+        f_K = self.cosmo.fk(z[mask])
         # result[mask] = prefactor[mask]*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
 
         if(np.sum(mask)>1):
@@ -756,7 +753,7 @@ class limber:
 
         g1=self.gs[tomo1](z)
         p2=self.ps[tomo2](z)
-        f_K=self.cosmo.calc_fk(z)
+        f_K = self.cosmo.fk(z)
 
         
         pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
@@ -810,7 +807,7 @@ class limber:
 
         p1=self.ps[tomo1](z)
         p2=self.ps[tomo2](z)
-        f_K=self.cosmo.calc_fk(z)
+        f_K = self.cosmo.fk(z)
         dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
 
         pre1= p1/f_K
@@ -866,7 +863,7 @@ class limber:
         if(prefactor==0):
             return np.zeros_like(ell)
         
-        f_K=self.cosmo.calc_fk(z)
+        f_K = self.cosmo.fk(z)
         ell_over_f_K = ell / f_K
         result = prefactor*(self.cosmo.powerspec(ell_over_f_K, z))
         return result
