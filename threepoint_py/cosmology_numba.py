@@ -626,6 +626,7 @@ class cosmology_numba:
         baryon_dict = None,
         baryon_parameters = None,
         baryonify = False,
+        do_precomputations = True
     ):
         """
         Initializes the cosmology_numba class with the given cosmological parameters.
@@ -701,8 +702,8 @@ class cosmology_numba:
         if baryonify & (baryon_dict==None):
             raise ValueError("Cannot do baryonification, because baryon_dict was not given!")
 
-
-        self.precomputations(zmin, zmax, zbins)
+        if do_precomputations:
+            self.precomputations(zmin, zmax, zbins)
 
 
     def check_prior(self):
