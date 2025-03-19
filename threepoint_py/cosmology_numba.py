@@ -359,15 +359,20 @@ def lgr_func_(j, la, y, OmM, OmL, w):
     Raises:
         ValueError: If j is not a valid index (not 0 or 1).
     """
-    if(j==0): return y[1]
-      
-    a=np.exp(la)
-    g=-0.5*(5.*OmM+(5.-3*w)*OmL*pow(a,-3.*w))*y[1]-1.5*(1.-w)*OmL*pow(a,-3.*w)*y[0]
-    g=g/(OmM+OmL*pow(a,-3.*w))
-    if(j==1): return g
-    else:
-        raise ValueError("lgr_func: j not a valid value.")
+    if j == 0:
+        return y[1]
 
+    a = np.exp(la)
+    a_w = pow(a, -3. * w)  # Precompute to avoid redundant calls
+
+    numerator = -0.5 * (5. * OmM + (5. - 3 * w) * OmL * a_w) * y[1] - 1.5 * (1. - w) * OmL * a_w * y[0]
+    denominator = OmM + OmL * a_w
+    g = numerator / denominator
+
+    if j == 1:
+        return g
+
+    raise ValueError("lgr_func_: j must be 0 or 1.")
 
 @njit(fastmath=True)
 def lgr_(z, OmM, OmL, w, eps=1e-4):
@@ -399,30 +404,42 @@ def lgr_(z, OmM, OmL, w, eps=1e-4):
     a=1./(1.+z)
     a0=1./1100.
 
+    loga=np.log(a)
+    loga0=np.log(a0)
+
     yp=-1.
     n=10
 
     while(True):
         n*=2
-        h=(np.log(a)-np.log(a0))/n
+        h=(loga-loga0)/n
 
-        x=np.log(a0)
+        x=loga0
         y[0]=1.
         y[1]=0.
-        for i in range(n):
-            for j in range(2):
-                k1[j]=h*lgr_func_(j,x,y, OmM, OmL, w)
-                y2[j]=y[j]+0.5*k1[j]
-                k2[j]=h*lgr_func_(j,x+0.5*h,y2, OmM, OmL, w)
-                y3[j]=y[j]+0.5*k2[j]
-                k3[j]=h*lgr_func_(j,x+0.5*h,y3, OmM, OmL, w)
-                y4[j]=y[j]+k3[j]
-                k4[j]=h*lgr_func_(j,x+h,y4, OmM, OmL, w)
-                y[j]+=(k1[j]+k4[j])/6.+(k2[j]+k3[j])/3.
-            x+=h
 
-        if(np.abs(y[0]/yp-1.)<0.1*1e-4): break
-        yp=y[0]
+        for _ in range(n):
+            # Runge-Kutta 4th order integration
+            k1[:] = h * np.array([lgr_func_(0, x, y, OmM, OmL, w), lgr_func_(1, x, y, OmM, OmL, w)])
+            
+            temp_y = y + 0.5 * k1
+            k2[:] = h * np.array([lgr_func_(0, x + 0.5 * h, temp_y, OmM, OmL, w), 
+                                  lgr_func_(1, x + 0.5 * h, temp_y, OmM, OmL, w)])
+            
+            temp_y = y + 0.5 * k2
+            k3[:] = h * np.array([lgr_func_(0, x + 0.5 * h, temp_y, OmM, OmL, w), 
+                                  lgr_func_(1, x + 0.5 * h, temp_y, OmM, OmL, w)])
+            
+            temp_y = y + k3
+            k4[:] = h * np.array([lgr_func_(0, x + h, temp_y, OmM, OmL, w), 
+                                  lgr_func_(1, x + h, temp_y, OmM, OmL, w)])
+
+            y += (k1 + 2 * k2 + 2 * k3 + k4) / 6.
+            x += h
+
+        if abs(y[0] / yp - 1.) < 0.1 * eps:
+            break
+        yp = y[0]
 
     return a*y[0]
 
