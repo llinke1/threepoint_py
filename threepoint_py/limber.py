@@ -175,7 +175,7 @@ class limber:
             dzs=zhigh-zlow
 
 
-            f_K_array=self.cosmo.calc_fk(zmid)
+            f_K_array=[self.cosmo.calc_fk(z) for z in zmid]
 
             N=len(zlow)
             g_array=np.zeros(N)

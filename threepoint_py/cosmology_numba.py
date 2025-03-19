@@ -618,8 +618,6 @@ class cosmology_numba:
         nS=0.96,
         w=-1,
         OmL=0.7,
-#        A_IA=0,
-#        B_IA=0,
         zmin=0,
         zmax=3,
         zbins=256,
@@ -660,8 +658,6 @@ class cosmology_numba:
         self.OmL = OmL
         self.OmM = OmB + OmC 
         self.f_b = self.OmB/self.OmM 
-        # self.A_IA = A_IA
-        # self.B_IA= B_IA
 
         self.zmin=zmin
         self.zmax=zmax
