@@ -31,11 +31,16 @@ class limber:
         Amplitude of the intrinsic alignment model (default is None).
     eta : float
         Power-law index for intrinsic alignment evolution (default is 0.0).
+    IA_model : str
+        Can be "None", "NLA", "NLA-z", "NLA-M"
     """
     def __init__(
             self,
             cosmo,
             nzs,
+            IA_model="None",
+            A_IA=0,
+            B_IA=0,
             deltaZs=None,
             frs=None,
             Mhs=None,
@@ -76,33 +81,24 @@ class limber:
         # Get interpolated gs
         self.gs=self.calculateGs(nzs,deltaZs)
 
-        self.AIA=self.cosmo.A_IA
-        self.BIA=self.cosmo.B_IA
+        # Set intrinsic alignment model
+        self.IA_model=IA_model
 
-        if frs is None:
-            self.frs=np.zeros(len(nzs))
-        else:
+        if IA_model!="None":
+            self.AIA=A_IA
+
+        if IA_model=="NLA-z":
+            self.BIA=B_IA
+        elif IA_model=="NLA-M":
             self.frs=frs
-
-        if Mhs is None:
-            self.Mhs=np.zeros(len(nzs))
-        else:
             self.Mhs=Mhs
-        
-        self.beta=beta
-
+            self.beta=beta
 
     def redshiftScaling_AIA(self, z, zp=0.3):
-        if self.BIA==0:
-            return 1
-        else:
-            return 1+self.BIA*(1+z)/(1+zp)
+        return 1+self.BIA*(1+z)/(1+zp)
         
     def massScaling_AIA(self, fr=0, Mh=0, beta=1, Mp=10**13.5):
-        if fr==0:
-            return 1
-        else:
-            return fr*(Mh/Mp)**beta
+        return fr*(Mh/Mp)**beta
 
     def calculatePs(self, nzs, deltaZs):
         """
@@ -179,7 +175,7 @@ class limber:
             dzs=zhigh-zlow
 
 
-            f_K_array=self.cosmo.fk(zmid)
+            f_K_array=self.cosmo.calc_fk(zmid)
 
             N=len(zlow)
             g_array=np.zeros(N)
@@ -227,7 +223,7 @@ class limber:
         """
         prefactor=self.prefactor_bkappa(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
 
-        f_K=self.cosmo.fk(z)
+        f_K=self.cosmo.calc_fk(z)
 
         bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
 
@@ -254,7 +250,7 @@ class limber:
         """
         prefactor=self.prefactor_bggi(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
 
-        f_K=self.cosmo.fk(z)
+        f_K=self.cosmo.calc_fk(z)
 
         bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
 
@@ -282,7 +278,7 @@ class limber:
         """
         prefactor=self.prefactor_bgii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
 
-        f_K=self.cosmo.fk(z)
+        f_K=self.cosmo.calc_fk(z)
 
         bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
 
@@ -310,7 +306,7 @@ class limber:
         """
         prefactor=self.prefactor_biii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
 
-        f_K=self.cosmo.fk(z)
+        f_K=self.cosmo.calc_fk(z)
 
         bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
 
@@ -436,16 +432,14 @@ class limber:
     
 
     def prefactor_bggi(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
-        if self.AIA==None:
-            raise ValueError(f"Intrinsic alignment model not defined. Set the member variable AIA of the limber object to a value!")
+        if self.IA_model=="None":
+            raise ValueError(f"Intrinsic alignment model defined to 'None'")
         
         
         scalar_input=np.isscalar(z)
         z=np.atleast_1d(z) # Ensure z is an array
         prefactor = np.zeros_like(z)  # Initialize the result array
         mask = z < 1e-7  # Mask for small z values
-        redshiftScaling=self.redshiftScaling_AIA(z)
-        massScaling=self.massScaling_AIA(self.frs[tomo3], self.Mhs[tomo3], self.beta)
 
 
         if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
@@ -457,7 +451,7 @@ class limber:
         g1=self.gs[tomo1](z)
         g2=self.gs[tomo2](z)
         p3=self.ps[tomo3](z)
-        f_K=self.cosmo.fk(z)
+        f_K=self.cosmo.calc_fk(z)
         
         
         pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
@@ -466,7 +460,16 @@ class limber:
 
         D=self.cosmo.D1(z)
         rho=self.cosmo.om_m_of_z(z)*rho_critical
-        fIA=-self.AIA*C1*rho/D*redshiftScaling*massScaling
+        fIA=-self.AIA*C1*rho/D
+
+        if self.IA_model=="NLA-z":
+            redshiftScaling=self.redshiftScaling_AIA(z)
+            fIA*=redshiftScaling
+        
+        if self.IA_model=="NLA-M":
+            massScaling=self.massScaling_AIA(self.frs[tomo3], self.Mhs[tomo3], self.beta)
+            fIA*=massScaling
+
 
         prefactor=pre1*pre2*pre3/f_K*fIA
         prefactor[mask] = 0
@@ -484,10 +487,6 @@ class limber:
         prefactor = np.zeros_like(z)  # Initialize the result array
         mask = z < 1e-7  # Mask for small z values
 
-        redshiftScaling=self.redshiftScaling_AIA(z)
-        massScaling1=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
-        massScaling2=self.massScaling_AIA(self.frs[tomo3], self.Mhs[tomo3], self.beta)
-
 
         if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
             return prefactor if not scalar_input else 0  # Return array or scalar
@@ -498,7 +497,7 @@ class limber:
         g1=self.gs[tomo1](z)
         p2=self.ps[tomo2](z)
         p3=self.ps[tomo3](z)
-        f_K=self.cosmo.fk(z)
+        f_K=self.cosmo.calc_fk(z)
         dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
 
         pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
@@ -507,9 +506,20 @@ class limber:
 
         D=self.cosmo.D1(z)
         rho=self.cosmo.om_m_of_z(z)*rho_critical
-        fIA=-self.AIA*C1*rho/D*redshiftScaling
+        fIA=-self.AIA*C1*rho/D
 
-        prefactor=pre1*pre2*pre3/f_K/dchi_dz*fIA*fIA*massScaling1*massScaling2
+        fIA2=fIA**2
+        if self.IA_model=="NLA-z":
+            redshiftScaling=self.redshiftScaling_AIA(z)
+            fIA2*=redshiftScaling**2
+        
+        if self.IA_model=="NLA-M":
+            massScaling1=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
+            massScaling2=self.massScaling_AIA(self.frs[tomo3], self.Mhs[tomo3], self.beta)
+
+            fIA2*=massScaling1*massScaling2
+
+        prefactor=pre1*pre2*pre3/f_K/dchi_dz*fIA2
         prefactor[mask] = 0
 
         # Return scalar if the input was scalar
@@ -523,11 +533,6 @@ class limber:
         z=np.atleast_1d(z) # Ensure z is an array
         prefactor = np.zeros_like(z)  # Initialize the result array
         mask = z < 1e-7  # Mask for small z values
-        redshiftScaling=self.redshiftScaling_AIA(z)
-        massScaling1=self.massScaling_AIA(self.frs[tomo1], self.Mhs[tomo1], self.beta)
-        massScaling2=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
-        massScaling3=self.massScaling_AIA(self.frs[tomo3], self.Mhs[tomo3], self.beta)
-
 
 
         if (ell1 <= 1e-10) or (ell2 <= 1e-10) or (ell3 <= 1e-10):
@@ -539,7 +544,7 @@ class limber:
         p1=self.ps[tomo1](z)
         p2=self.ps[tomo2](z)
         p3=self.ps[tomo3](z)
-        f_K=self.cosmo.fk(z)
+        f_K=self.cosmo.calc_fk(z)
         dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
 
         
@@ -549,9 +554,22 @@ class limber:
 
         D=self.cosmo.D1(z)
         rho=self.cosmo.om_m_of_z(z)*rho_critical
-        fIA=-self.AIA*C1*rho/D*redshiftScaling
+        fIA=-self.AIA*C1*rho/D
+        
+        fIA3=fIA**3
 
-        prefactor=pre1*pre2*pre3/f_K/dchi_dz**2*fIA*fIA*fIA*massScaling1*massScaling2*massScaling3
+        if self.IA_model=="NLA-z":
+            redshiftScaling=self.redshiftScaling_AIA(z)
+            fIA3*=redshiftScaling**3
+
+        if self.IA_model=="NLA-M":
+            massScaling1=self.massScaling_AIA(self.frs[tomo1], self.Mhs[tomo1], self.beta)
+            massScaling2=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
+            massScaling3=self.massScaling_AIA(self.frs[tomo3], self.Mhs[tomo3], self.beta)
+
+            fIA3*=massScaling1*massScaling2*massScaling3
+
+        prefactor=pre1*pre2*pre3/f_K/dchi_dz**2*fIA3
         prefactor[mask] = 0
 
         # Return scalar if the input was scalar
@@ -606,7 +624,7 @@ class limber:
         z=np.atleast_1d(z) # Ensure that z is array
 
         
-        if (self.AIA!=0) and (self.AIA!=None):
+        if self.IA_model!="None":
             prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
             prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo3, tomo1, tomo2)
             prefactor+=self.prefactor_bggi(z, ell1, ell2, ell3, tomo2, tomo3, tomo1)
@@ -626,7 +644,7 @@ class limber:
         
         result = np.zeros_like(z)
 
-        f_K=self.cosmo.fk(z[mask])
+        f_K=self.cosmo.calc_fk(z[mask])
 
         # result[mask] = prefactor[mask]*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
 
@@ -729,8 +747,6 @@ class limber:
         if z<1e-7:
             return 0
         
-        redshiftScaling=self.redshiftScaling_AIA(z)
-        massScaling=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
 
         # if (ell <= 1e-10):
         #     return 0
@@ -740,7 +756,7 @@ class limber:
 
         g1=self.gs[tomo1](z)
         p2=self.ps[tomo2](z)
-        f_K=self.cosmo.fk(z)
+        f_K=self.cosmo.calc_fk(z)
 
         
         pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
@@ -748,7 +764,14 @@ class limber:
 
         D=self.cosmo.D1(z)
         rho=self.cosmo.om_m_of_z(z)*rho_critical
-        fIA=-self.AIA*C1*rho/D*redshiftScaling*massScaling
+        fIA=-self.AIA*C1*rho/D
+        
+        if self.IA_model=="NLA-z":
+            fIA*=self.redshiftScaling_AIA(z)
+
+        if self.IA_model=="NLA-M":
+            massScaling=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
+            fIA*=massScaling
 
         return pre1*pre2*fIA
     
@@ -778,10 +801,7 @@ class limber:
         if z<1e-7:
             return 0
         
-        redshiftScaling=self.redshiftScaling_AIA(z)
-        massScaling1=self.massScaling_AIA(self.frs[tomo1], self.Mhs[tomo1], self.beta)
-        massScaling2=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
-
+     
         # if (ell <= 1e-10):
         #     return 0
         
@@ -790,7 +810,7 @@ class limber:
 
         p1=self.ps[tomo1](z)
         p2=self.ps[tomo2](z)
-        f_K=self.cosmo.fk(z)
+        f_K=self.cosmo.calc_fk(z)
         dchi_dz=(self.cosmo.Einv(z)*c_over_H0)
 
         pre1= p1/f_K
@@ -798,9 +818,19 @@ class limber:
 
         D=self.cosmo.D1(z)
         rho=self.cosmo.om_m_of_z(z)*rho_critical
-        fIA=-self.AIA*C1*rho/D*redshiftScaling*massScaling1*massScaling2
+        fIA=-self.AIA*C1*rho/D
+        fIA2=fIA**2
 
-        return pre1*pre2/dchi_dz*fIA*fIA
+        if self.IA_model=="NLA-z":
+            fIA2*=self.redshiftScaling_AIA(z)**2
+
+        if self.IA_model=="NLA-M":
+            massScaling1=self.massScaling_AIA(self.frs[tomo1], self.Mhs[tomo1], self.beta)
+            massScaling2=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
+
+            fIA2*=massScaling1*massScaling2
+
+        return pre1*pre2/dchi_dz*fIA2
     
 
 
@@ -826,7 +856,7 @@ class limber:
 
         prefactor = self.prefactor_pgg(z, ell, tomo1, tomo2)
         
-        if (self.AIA!=0) and (self.AIA!=None):
+        if self.IA_model!="None":
             prefactor+=self.prefactor_pgi(z, ell, tomo1, tomo2)
             prefactor+=self.prefactor_pgi(z, ell, tomo2, tomo1)
             prefactor+=self.prefactor_pii(z, ell, tomo1, tomo2)
@@ -836,7 +866,7 @@ class limber:
         if(prefactor==0):
             return np.zeros_like(ell)
         
-        f_K=self.cosmo.fk(z)
+        f_K=self.cosmo.calc_fk(z)
         ell_over_f_K = ell / f_K
         result = prefactor*(self.cosmo.powerspec(ell_over_f_K, z))
         return result
