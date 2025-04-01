@@ -580,7 +580,6 @@ def calc_r_sigma_(D1, h, OmC, OmM, OmB, norm_P, nS, sigma8, eps=1e-4):
 
 
 
-
 class cosmology_numba:
     """
     A class to handle cosmological calculations including power spectrum and bispectrum
@@ -623,8 +622,12 @@ class cosmology_numba:
         zmin=0,
         zmax=3,
         zbins=256,
+        
         powerspec = 'baccoemu',
         powerspec_type = 'non_linear',
+        
+        non_linear_powerspectrum_fname = '',
+        
         baryon_dict = None,
         baryon_parameters = None,
         baryonify = False,
@@ -662,7 +665,7 @@ class cosmology_numba:
         self.f_b = self.OmB/self.OmM 
         self.A_IA = A_IA
         self.B_IA= B_IA
-
+        
         self.zmin=zmin
         self.zmax=zmax
         
@@ -673,10 +676,12 @@ class cosmology_numba:
         if self.powerspec_model == None:
             warnings.warn("No powerspectrum model is set.")
         elif self.powerspec_model == 'baccoemu':
-            self.emulator=baccoemu.Matter_powerspectrum()
-        elif self.powerspec_model == 'halofit':           
+            # self.emulator=baccoemu.Matter_powerspectrum()
+            self.emulator = baccoemu.Matter_powerspectrum(nonlinear_emu_path=non_linear_powerspectrum_fname, nonlinear_emu_details='details.pickle')
+        elif self.powerspec_model == 'halofit':
+            
             self.cosmo_ccl = ccl.Cosmology(Omega_c =self.OmC, Omega_b = self.OmB, h = self.h, sigma8 = self.sigma8, n_s = self.nS)
-            self.emulator=baccoemu.Matter_powerspectrum()           
+            
         else:
             raise ValueError(f"{self.powerspec_model} not allowed as option for powerspectrum")
         
@@ -689,7 +694,7 @@ class cosmology_numba:
         if baryon_dict is not None:
             self.powerspec_baryonification_type = baryon_dict['powerspec_baryonification_type']
             self.bispectra_baryonification = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['bispectrum_emulator_file'])
-            
+                  
             if(self.powerspec_baryonification_type=='user'):
                 self.powerspectra_baryonification = cosmopower_NN(restore=True, restore_filename=self.baryon_dict['files']['powerspectrum_emulator_file'])
             
@@ -920,10 +925,11 @@ class cosmology_numba:
                         pass
                 else: # Warning if we are outside the requested range
                     raise ValueError("You are requesting the Bacco linear power spectrum at a's where the emulator is not defined. I am setting the value to zero.")
+            
             # If wanted - calculate the non-linear powerspectrum
-            elif(self.powerspec_type=='non_linear'):
+            if(self.powerspec_type=='non_linear'):
                 if((a>0.275)&(a<=1.0)):
-                    mask = (k<4.692772528625323)&(k>1e-2)
+                    mask = (k<9.803459558866939)&(k>1e-4)
                     if(np.sum(mask)==1): # If there is only one k value we need to pad the k-array with another value because bacco requires at least two k values
                         ktmp=np.array([k[mask][0], 1e-3])
                         _, pktmp = self.emulator.get_nonlinear_pk(k=(ktmp), baryonic_boost=False, **params_bacco)
@@ -933,29 +939,27 @@ class cosmology_numba:
                     else:
                         pass
                 else:
-                    warnings.warn("You are requesting the Bacco linear or non-linear power spectrum at k's and a's where the emulator is not defined. \
-                                  I am setting the value to zero.")
+                    warnings.warn("You are requesting the Bacco linear or non-linear power spectrum at a's where the emulator is not defined. I am setting the value to zero.")
             else:
                 raise ValueError(f"powerspec_type {self.powerspec_type} is not defined, use 'non_linear' or 'linear'")
-        
+          
         elif self.powerspec_model=='halofit':   
             if(self.powerspec_type=='non_linear'):
                 pk = self.cosmo_ccl.nonlin_matter_power(k*self.h, a)*self.h*self.h*self.h 
             else:
                 pk = self.cosmo_ccl.linear_power(k*self.h, a)*self.h*self.h*self.h 
         else:
-            raise ValueError("Powerspectrum model is not set! Use either 'baccoemu' or 'halofit'")
+            raise ValueError("Powerspectrum model is not set! Use either baccoemu or halofit")
+    
+
+        powerspec_baryon_correction=np.zeros_like(k)
+        mask = (k>self.baryon_kmin)&(k<self.baryon_kmax)
+        powerspec_baryon_correction[mask] = 1.0 
         
-
-        powerspec_baryon_correction=np.ones_like(k)
-
-        if self.baryonify:
-            mask = (k>self.baryon_kmin)&(k<self.baryon_kmax)
-            powerspec_baryon_correction[mask] = 1.0 
+        if(self.baryonify):
             if self.powerspec_baryonification_type=='baccoemu_boost':
                 if not hasattr(self, 'baryon_parameters'):
-                    raise ValueError("If you want to use the bacco baryonification you need to give the bacco baryon parameters! \
-                                     Use cosmo.baryonParams=baryonParams for this!")
+                    raise ValueError("If you want to use the bacco baryonification you need to give the bacco baryon parameters! Use cosmo.baryonParams=baryonParams for this!")
                 
                 params_bacco={
                             'omega_cold'    : self.OmM,
@@ -979,8 +983,7 @@ class cosmology_numba:
                 if((z<self.baryon_zmax) & (z>=self.baryon_zmin)): 
                     _, powerspec_baryon_correction[mask] = self.emulator.get_baryonic_boost(k=k[mask], **params_bacco)
                 else:
-                    raise ValueError("You are requesting the Bacco boost power spectrum at a's where the emulator is not defined. \
-                                     No baryon correction is applied.")
+                    raise ValueError("You are requesting the Bacco boost power spectrum at a's where the emulator is not defined. No baryon correction is applied.")
                     
                 
             elif self.powerspec_baryonification_type=='user':
@@ -988,14 +991,13 @@ class cosmology_numba:
                     params = self.input_baryon_params(kvalues = k[mask], z=z, type='powerspec')
                     powerspec_baryon_correction[mask] = self.powerspectra_baryonification.rescaled_predictions_np(params).flatten() 
                 else:
-                    raise ValueError("You are requesting the emulator boost power spectrum at a's where the emulator is not defined. \
-                                     No baryon correction is applied.")
+                    raise ValueError("You are requesting the emulator boost power spectrum at a's where the emulator is not defined. No baryon correction is applied.")
 
             elif self.powerspec_baryonification_type=='None':
                 pass
             else:
-                raise ValueError(f"{self.powerspec_baryonification_type} not implemented as baryonification for powerspectrum, \
-                                 use either 'user' or 'bacco_emu_boost' as powerspec_baryonification_type")
+                raise ValueError(f"{self.powerspec_baryonification_type} not implemented as baryonification for powerspectrum, use either user or Ps_nonlin_bary_bacco as powerspec_baryonification_type")
+
 
         return pk*powerspec_baryon_correction
         
@@ -1148,31 +1150,29 @@ class cosmology_numba:
         r_sigma_ = self.r_sigma(z)
         n_eff_ = self.n_eff(z)
         
-        if(self.baryonify):
-            if(np.any(z>self.baryon_zmax)):
-                raise ValueError(f"You are requesting the bispectrum baryon boost at z={z} where the emulator is not defined.")
+        if((np.any(z>self.baryon_zmax))or(np.any(z<self.baryon_zmin))):
+            raise ValueError("You are requesting the bispectrum baryon boost at a's where the emulator is not defined.")
                     
         
-        bispec_baryon_correction = np.ones_like(z)
-        if self.baryonify:
-            mask = (
-                    (k1 > self.baryon_kmin) & (k2 > self.baryon_kmin) & (k3 > self.baryon_kmin) &
-                    (k1 < self.baryon_kmax) & (k2 < self.baryon_kmax) & (k3 < self.baryon_kmax)
-                )
-            if np.any(mask):
-                bispec_baryon_correction[mask] = 1 
-
+        bispec_baryon_correction = np.zeros_like(z)
+        mask = (
+                (k1 > self.baryon_kmin) & (k2 > self.baryon_kmin) & (k3 > self.baryon_kmin) &
+                (k1 < self.baryon_kmax) & (k2 < self.baryon_kmax) & (k3 < self.baryon_kmax)
+            )
+        if np.any(mask):
+            bispec_baryon_correction[mask] = 1 
+        
+        if(self.baryonify):
             params = self.input_baryon_params_multiplez(kvalues = np.array([k1[mask], k2[mask], k3[mask]]), z=z[mask], type='bispec')
             bispec_baryon_correction[mask] = self.bispectra_baryonification.rescaled_predictions_np(params).flatten()
-           
+                
         bispec = []
         for i in range(len(z)):
             if z[i] > 10.0:
                 bispec.append(bispec_tree_(k1[i], k2[i], k3[i], D1_[i], self.h, self.OmC, self.OmM, self.OmB, self.norm_P, self.nS))
 
             else:
-                bispec.append(bispec_(k1[i], k2[i], k3[i], z[i], D1_[i], r_sigma_[i], n_eff_[i], self.sigma8, self.nS, self.h, self.OmC, \
-                                      self.OmM, self.OmB, self.OmL, self.w, self.norm_P))
+                bispec.append(bispec_(k1[i], k2[i], k3[i], z[i], D1_[i], r_sigma_[i], n_eff_[i], self.sigma8, self.nS, self.h, self.OmC, self.OmM, self.OmB, self.OmL, self.w, self.norm_P))
         
         return np.array(bispec)*bispec_baryon_correction
 

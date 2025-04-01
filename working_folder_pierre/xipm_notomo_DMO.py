@@ -20,8 +20,9 @@ emulatorpath=os.path.abspath('emulators/') # Path to trained emulators
 
 baryon_dict = { # Dictionary with baryonification settings
         'files': {     # Files for emulators
-                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_bcm_emu_folded',
-                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_bcm_emu_folded'
+                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_ratio_bcm_emu_folded',
+                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_ratio_bcm_emu_folded',
+                'reduced_bispectrum_emulator_file':f'{emulatorpath}/bispectra_ratio_bcm_emu_folded',
         },
         'prior': { # Training ranges of emulators
                 'k':[0.0001,20],
@@ -70,7 +71,23 @@ baryon_parameters = { # Parameters for the baryonification
 
 # Setting up cosmology and doing precomputations of non-linear regime
 
-cosmo=threepoint_py.cosmology_numba(h=0.681, sigma8=0.807, OmB=0.0486, OmC=0.306-0.0486, nS=0.967, w=-1.0, OmL=1-0.306, # Cosmological parameters
+# cosmo=threepoint_py.cosmology_numba(h=0.681, sigma8=0.807, OmB=0.0486, OmC=0.306-0.0486, nS=0.967, w=-1.0, OmL=1-0.306, # Cosmological parameters
+#                                     zmax=3, # Maximal redshift
+#                                     baryon_dict=baryon_dict, # Baryonification settings
+#                                     baryon_parameters=baryon_parameters, # Baryonification parameters
+#                                     powerspec='halofit', powerspec_type='non_linear', # Power spec settings
+#                                     non_linear_powerspectrum_fname = non_linear_powerspectrum_fname
+#                                     )
+
+# cosmo=threepoint_py.cosmology_numba(h=0.682, sigma8=0.760, OmB=0.0473, OmC=0.305-0.0473, nS=0.965, w=-1.0, OmL=1-0.305, # Cosmological parameters
+#                                     zmax=3, # Maximal redshift
+#                                     baryon_dict=baryon_dict, # Baryonification settings
+#                                     baryon_parameters=baryon_parameters, # Baryonification parameters
+#                                     powerspec='halofit', powerspec_type='non_linear', # Power spec settings
+#                                     non_linear_powerspectrum_fname = non_linear_powerspectrum_fname
+#                                     )
+
+cosmo=threepoint_py.cosmology_numba(h=0.673, sigma8=0.812, OmB=0.0494, OmC=0.316-0.0494, nS=0.966, w=-1.0, OmL=1-0.316, # Cosmological parameters
                                     zmax=3, # Maximal redshift
                                     baryon_dict=baryon_dict, # Baryonification settings
                                     baryon_parameters=baryon_parameters, # Baryonification parameters
@@ -78,15 +95,15 @@ cosmo=threepoint_py.cosmology_numba(h=0.681, sigma8=0.807, OmB=0.0486, OmC=0.306
                                     non_linear_powerspectrum_fname = non_linear_powerspectrum_fname
                                     )
 
-    
 
-cosmo.baryonify=False
+cosmo.baryonify=True
 cosmo.powerspec_baryonification_type = 'user' # Set Bacco boost
 lim_noBaryons=threepoint_py.limber(cosmo, nzs)
 
 
 # Setting up aperture statistics
-xipmCalculator=threepoint_py.xipm(lim_noBaryons, nell=256)                    
+xipmCalculator=threepoint_py.xipm(lim_noBaryons, nell=256)    
+             
                 
 xi_kappa_lc0 = np.load('/Users/pierreburger/Graham/Flamingo/outputs/xi_kappa/xi_kappa_lc0.npz')
 thetas = np.mean(xi_kappa_lc0['theta_kappa_DMO'],axis=0)
@@ -99,7 +116,8 @@ for theta in tqdm(thetas):
 xiplus = np.array(xiplus)
 ximinus = np.array(ximinus)
 
-np.save(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/xipm/xipm_DMO_Flamingo',[xiplus,ximinus])
+print(xiplus)
+# np.save(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/xipm/xipm_DMO_Flamingo_lowsigma8',[xiplus,ximinus])
 
 
     

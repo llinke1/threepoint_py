@@ -20,8 +20,8 @@ emulatorpath=os.path.abspath('emulators/') # Path to trained emulators
 
 baryon_dict = { # Dictionary with baryonification settings
         'files': {     # Files for emulators
-                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_bcm_emu_folded',
-                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_bcm_emu_folded'
+                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_ratio_bcm_emu_folded',
+                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_ratio_bcm_emu_folded'
         },
         'prior': { # Training ranges of emulators
                 'k':[0.0001,20],
@@ -48,7 +48,7 @@ from scipy.interpolate import CubicSpline
 zm = 0.9
 z0 = zm/np.sqrt(2)
 step = 0.0001
-z = np.arange(0,2.63,step) + step/2
+z = np.arange(0,3,step) + step/2
 
 nz = (z/z0)**2*np.exp(-(z/z0)**(3/2))
 nz = nz/np.sum(nz)
@@ -79,15 +79,30 @@ cosmo=threepoint_py.cosmology_numba(h=0.681, sigma8=0.807, OmB=0.0486, OmC=0.306
                                     non_linear_powerspectrum_fname=non_linear_powerspectrum_fname
                                     )
 
+# cosmo=threepoint_py.cosmology_numba(h=0.682, sigma8=0.760, OmB=0.0473, OmC=0.305-0.0473, nS=0.965, w=-1.0, OmL=1-0.305, # Cosmological parameters
+#                                     zmax=3, # Maximal redshift
+#                                     baryon_dict=baryon_dict, # Baryonification settings
+#                                     baryon_parameters=baryon_parameters, # Baryonification parameters
+#                                     powerspec='halofit', powerspec_type='non_linear', # Power spec settings
+#                                     non_linear_powerspectrum_fname = non_linear_powerspectrum_fname
+#                                     )
     
 
-cosmo.baryonify=False
+# cosmo=threepoint_py.cosmology_numba(h=0.673, sigma8=0.812, OmB=0.0494, OmC=0.316-0.0494, nS=0.966, w=-1.0, OmL=1-0.316, # Cosmological parameters
+#                                     zmax=3, # Maximal redshift
+#                                     baryon_dict=baryon_dict, # Baryonification settings
+#                                     baryon_parameters=baryon_parameters, # Baryonification parameters
+#                                     powerspec='halofit', powerspec_type='non_linear', # Power spec settings
+#                                     non_linear_powerspectrum_fname = non_linear_powerspectrum_fname
+#                                     )
+
+cosmo.baryonify=True
 cosmo.powerspec_baryonification_type = 'user' # Set Bacco boost
 lim_noBaryons=threepoint_py.limber(cosmo, nzs)
 
 
 # Setting up aperture statistics
-apStat_noBaryons=threepoint_py.apertureStatistics(lim_noBaryons, precomputeBispectra=True, precomputePowerspectra=False, z_points=100, nell=64, ell_max=10000, nphi=512)                    
+apStat_noBaryons=threepoint_py.apertureStatistics(lim_noBaryons, precomputeBispectra=True, precomputePowerspectra=False, z_points=100, nell=12, ell_max=10000, nphi=50)                    
 thetas=[2,4,8,16,32]
 Map3=[]
 for i in np.arange(0,len(thetas)):
@@ -98,7 +113,9 @@ for i in np.arange(0,len(thetas)):
 
 Map3 = np.array(Map3)
 
-np.save(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map3_DMO_Flamingo_64nell_512nphi',Map3)
+print(Map3)
+
+# np.save(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map3_DMO_Flamingo_64nell_512nphi',Map3)
 
 
     

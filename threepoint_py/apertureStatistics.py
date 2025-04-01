@@ -166,7 +166,7 @@ class apertureStatistics:
             print("No AIA specified, computing for only cosmic shear")
             self.calculateIA=False
         else:
-            print(f"Using A_IA={limber.AIA} and eta={limber.eta}")
+            print(f"Using A_IA={limber.AIA} and eta={limber.BIA}")
             self.calculateIA=True
         
         if precomputeBispectra:

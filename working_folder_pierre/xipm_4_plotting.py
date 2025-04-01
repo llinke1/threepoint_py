@@ -22,8 +22,9 @@ emulatorpath=os.path.abspath('emulators/') # Path to trained emulators
 
 baryon_dict = { # Dictionary with baryonification settings
         'files': {     # Files for emulators
-                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_bcm_emu_folded',
-                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_bcm_emu_folded'
+                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_ratio_bcm_emu_folded',
+                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_ratio_bcm_emu_folded',
+                'reduced_bispectrum_emulator_file': None
         },
         'prior': { # Training ranges of emulators
                 'k':[0.0001,20],
@@ -83,7 +84,7 @@ def compute_xipm(para):
 
         
     
-    cosmo.baryonify=False
+    cosmo.baryonify=True
     cosmo.powerspec_baryonification_type = 'user' # Set Bacco boost
     lim_noBaryons=threepoint_py.limber(cosmo, nzs)
     
@@ -122,5 +123,5 @@ if __name__ == "__main__":
         results = pool.map(compute_xipm, params)
         
     
-    np.save('/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/xipm_DMO_4_plotting',results)
+    np.save('/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/xipm_4_plotting',results)
     

@@ -62,19 +62,21 @@ class limber:
         #self.zmin = min(np.min(nzs[i][0]) for i in range(self.Ntomo))
         self.zmin= self.cosmo.zmin
         self.zmax = self.cosmo.zmax
-
+        
         # If deltaZs are not given, they are set to zero
         if deltaZs is None:
             deltaZs=np.zeros(len(nzs))
 
         # Get interpolated nzs
         self.ps=self.calculatePs(nzs, deltaZs)
-
+        
         # Get interpolated gs
         self.gs=self.calculateGs(nzs,deltaZs)
-
+        # self.gs=self.calculateGs()
+    
         self.AIA=self.cosmo.A_IA
         self.BIA=self.cosmo.B_IA
+        
 
     def redshiftScaling_AIA(self, z, zp=0.3):
         if self.BIA==0:
@@ -129,6 +131,8 @@ class limber:
             ps.append(np.vectorize(p))
         return ps
 
+    
+    
 
     def calculateGs(self, nzs, deltaZs):
         """
@@ -150,7 +154,7 @@ class limber:
         gs=[]
 
         for i in range(self.Ntomo):
-
+            print(i)
             zlow=nzs[i][0]
             zhigh=nzs[i][1]
             zmid=0.5*(zhigh+zlow)
@@ -164,7 +168,7 @@ class limber:
             for j in range(N):
                 for k in range(j, N):
                     g_array[j]+=dzs[k]*self.ps[i](zmid[k])*(1-f_K_array[j]/f_K_array[k])
-
+            
             def g(z, g_array=g_array, zlow=zlow, zhigh=zhigh):
                 mask = (zlow <= z) & (z < zhigh)  # Excludes z == zhigh
                 values = g_array[mask]
@@ -177,12 +181,57 @@ class limber:
                 else:
                     print(z)
                     raise ValueError("You are requesting the g(z) at z values outside of the provided ones.")
-
+            print(i)
+            print(np.vectorize(g))
             gs.append(np.vectorize(g))
 
         return gs
     
 
+#     def calculateGs(self):
+#         """
+#         Computes the lensing efficiency functions for each tomographic bin.
+        
+#         Warning:
+#         -------
+#         Requires self.ps to be calculated. 
+
+#         Returns:
+#         -------
+#         gs : list of function
+#             List of interpolating functions for g(z) in each tomographic bin.
+#         """
+# #        zs=nzs[0]
+#         if not hasattr(self, 'ps'):
+#             raise AttributeError("Cannot compute Gs because Ps have not yet been computed. Call calculatePs first!")
+
+#         n_redshift_bins=256 #len(zs)
+#         zs=np.linspace(self.zmin, self.zmax, n_redshift_bins)
+#         dz=(zs[-1]-zs[0])/n_redshift_bins
+
+#         f_K_array=self.cosmo.fk(zs)
+#         f_K_array_inv=1.0/f_K_array
+
+#         gs=[]
+
+#         for i in range(self.Ntomo):
+#             # nz=nzs[i+1]
+#             # norm=np.sum(nz)*dz
+#             # nz/=norm
+#             nz=self.ps[i](zs)
+#             g_array=np.zeros(n_redshift_bins)
+#             for j in range(n_redshift_bins):
+#                 f_K_diff = f_K_array[j:] - f_K_array[j]
+#                 nz_znow = nz[j:]
+
+#                 integrand = nz_znow * f_K_diff * f_K_array_inv[j:]
+#                 trapezoidal_sum = np.sum(integrand) - 0.5 * (integrand[0] + integrand[-1])
+
+#                 g_array[j] = trapezoidal_sum * dz    
+            
+#             g_array=np.nan_to_num(g_array) # Replace nans with zero. This happens for z=0.
+#             gs.append(interp1d(zs, g_array, fill_value=(0,0), bounds_error=False))
+#         return gs
 
 
     def integrand_bkappa(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
@@ -602,9 +651,9 @@ class limber:
         # result[mask] = prefactor[mask]*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
 
         if(np.sum(mask)>1):
-            result[mask] = prefactor[mask]*self.cosmo.bispec_multiplez(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
+            result[mask] = prefactor[mask]*self.cosmo.bispec_multiplez((ell1+0.5)/f_K, (ell2+0.5)/f_K, (ell3+0.5)/f_K, z[mask])
         elif(np.sum(mask)==1):
-            result[mask] = prefactor[mask]*self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z[mask])
+            result[mask] = prefactor[mask]*self.cosmo.bispec((ell1+0.5)/f_K, (ell2+0.5)/f_K, (ell3+0.5)/f_K, z[mask])
         else:
             pass
         
@@ -805,7 +854,7 @@ class limber:
             return np.zeros_like(ell)
         
         f_K=self.cosmo.fk(z)
-        ell_over_f_K = ell / f_K
+        ell_over_f_K = (ell+0.5) / f_K
         result = prefactor*(self.cosmo.powerspec(ell_over_f_K, z))
         return result
     
