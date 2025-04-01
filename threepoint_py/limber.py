@@ -133,10 +133,10 @@ class limber:
             dzs=zhigh-zlow
 
             norm=np.sum(nz*dzs)
-            nz/=norm
+            nz_=nz/norm
 
             # Define function capturing current values
-            def p(z, nz=nz, zlow=zlow, zhigh=zhigh):
+            def p(z, nz=nz_, zlow=zlow, zhigh=zhigh):
                 mask = (zlow <= z) & (z < zhigh)  # Excludes z == zhigh
                 values = nz[mask]
                 if values.size>0:
@@ -398,8 +398,121 @@ class limber:
         return integrate.quad(self.integrand_biii, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=b_proj_epsrel)[0]
 
 
-  
-    
+
+    def prefactor_bispectrum_all(self, z, tomo1, tomo2, tomo3):
+
+        scalar_input=np.isscalar(z)
+        z = np.atleast_1d(z)  # Ensure z is an array
+        prefactor = np.zeros_like(z)  # Initialize the result array
+        
+        if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3 >= self.Ntomo):
+            raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
+        
+
+        # Compute the required values
+        g1 = self.gs[tomo1](z)
+        if (tomo1==tomo2):
+            g2 = g1
+        else:
+            g2 = self.gs[tomo2](z)
+        
+        if (tomo1==tomo3):
+            g3 = g1
+        elif (tomo3==tomo2):
+            g3 = g2
+        else:
+            g3 = self.gs[tomo3](z)
+
+        f_K = self.cosmo.fk(z)
+        dchi_dz = (self.cosmo.Einv(z) * c_over_H0)
+
+        pre1 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g1
+        if tomo1==tomo2:
+            pre2 = pre1
+        else:
+            pre2 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g2
+
+        if tomo1==tomo3:
+            pre3=pre1
+        elif tomo3==tomo2:
+            pre3=pre2
+        else:
+            pre3 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g3
+
+        prefactor = pre1 * pre2 * pre3 / f_K * dchi_dz
+        
+        if self.IA_model=="None":
+            return prefactor if not scalar_input else prefactor.item()
+        
+        p1=self.ps[tomo1](z)/f_K
+        if tomo1==tomo2:
+            p2=p1
+        else:
+            p2=self.ps[tomo2](z)/f_K
+
+        if tomo3==tomo1:
+            p3=p1
+        elif tomo3==tomo2:
+            p3=p2
+        else:
+            p3=self.ps[tomo3](z)/f_K
+
+        D=self.cosmo.D1(z)
+        rho=self.cosmo.om_m_of_z(z)*rho_critical
+        fIA1=-self.AIA*C1*rho/D
+        fIA2=-self.AIA*C1*rho/D
+        fIA3=-self.AIA*C1*rho/D
+
+        if self.IA_model=="NLA-z":
+            redshiftScaling=self.redshiftScaling_AIA(z)
+            fIA1*=redshiftScaling
+            fIA2=fIA1
+            fIA3=fIA1
+
+            
+        if self.IA_model=="NLA-M":
+            massScaling1=self.massScaling_AIA(self.frs[tomo1], self.Mhs[tomo1], self.beta)
+            massScaling2=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
+            massScaling3=self.massScaling_AIA(self.frs[tomo3], self.Mhs[tomo3], self.beta)
+            fIA1*=massScaling1
+            fIA2*=massScaling2
+            fIA3*=massScaling3
+
+
+        if (tomo1==tomo2) and (tomo1==tomo3):
+            prefactor+=3*pre1*pre2*p3/f_K*fIA3
+        else:
+            # BGGI
+            prefactor+=pre1*pre2*p3/f_K*fIA3
+            # BGIG
+            prefactor+=pre1*p2*pre3/f_K*fIA2
+            # BIGG
+            prefactor+=p1*pre2*pre3/f_K*fIA1
+
+        if (tomo1==tomo2) and (tomo1==tomo3):
+            prefactor+=3*pre1*p2*p3/f_K/dchi_dz*fIA2*fIA3
+        else:
+            # BGII
+            prefactor+=pre1*p2*p3/f_K/dchi_dz*fIA2*fIA3
+
+            # BIGI
+            prefactor+=p1*pre2*p3/f_K/dchi_dz*fIA1*fIA3
+
+            # BIIG
+            prefactor+=p1*p2*pre3/f_K/dchi_dz*fIA1*fIA2
+
+        # BIII
+        prefactor+=p1*p2*p3/f_K/dchi_dz**2*fIA1*fIA2*fIA3
+
+        return prefactor if not scalar_input else prefactor.item()
+        
+        
+
+
+
+
+
+
     def prefactor_bkappa(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         scalar_input=np.isscalar(z)
         z = np.atleast_1d(z)  # Ensure z is an array
