@@ -637,7 +637,7 @@ class cosmology_numba:
         zmin=0,
         zmax=3,
         zbins=256,
-        powerspec = 'baccoemu',
+        powerspec = 'halofit',
         powerspec_type = 'non_linear',
         
         non_linear_powerspectrum_fname = '',
@@ -690,7 +690,7 @@ class cosmology_numba:
         if self.powerspec_model == None:
             warnings.warn("No powerspectrum model is set.")
         elif self.powerspec_model == 'baccoemu':
-            # self.emulator=baccoemu.Matter_powerspectrum()
+            #self.emulator=baccoemu.Matter_powerspectrum()
             self.emulator = baccoemu.Matter_powerspectrum(nonlinear_emu_path=non_linear_powerspectrum_fname, nonlinear_emu_details='details.pickle')
         elif self.powerspec_model == 'halofit':
             
@@ -978,6 +978,10 @@ class cosmology_numba:
             mask = (k>self.baryon_kmin)&(k<self.baryon_kmax)
             powerspec_baryon_correction[mask] = 1.0 
             if self.powerspec_baryonification_type=='baccoemu_boost':
+
+                if self.powerspec_model!='baccoemu':
+                    raise ValueError("If you want to use the bacco baryonification you need to use the baccoemu powerspectrum model!")
+                
                 if not hasattr(self, 'baryon_parameters'):
                     raise ValueError("If you want to use the bacco baryonification you need to give the bacco baryon parameters! Use cosmo.baryonParams=baryonParams for this!")
                 
