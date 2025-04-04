@@ -61,26 +61,28 @@ class limber:
             Amplitude of the intrinsic alignment model (default is None).
         eta : float, optional
             Power-law index for intrinsic alignment evolution (default is 0.0).
+        IA_model : str
+            Can be "None", "NLA", "NLA-z", "NLA-M"
         """
         self.cosmo=cosmo
 
         self.Ntomo=len(nzs)
 
         # Initialize zmin and zmax by checking minimum and maximum values across all nzs entries
-        #self.zmin = min(np.min(nzs[i][0]) for i in range(self.Ntomo))
         self.zmin= self.cosmo.zmin
         self.zmax = self.cosmo.zmax
-
+        
         # If deltaZs are not given, they are set to zero
         if deltaZs is None:
             deltaZs=np.zeros(len(nzs))
 
         # Get interpolated nzs
         self.ps=self.calculatePs(nzs, deltaZs)
-
+        
         # Get interpolated gs
         self.gs=self.calculateGs(nzs,deltaZs)
-
+    
+    
         # Set intrinsic alignment model
         self.IA_model=IA_model
 
@@ -96,7 +98,7 @@ class limber:
 
     def redshiftScaling_AIA(self, z, zp=0.3):
         return 1+self.BIA*(1+z)/(1+zp)
-        
+
     def massScaling_AIA(self, fr=0, Mh=0, beta=1, Mp=10**13.5):
         return fr*(Mh/Mp)**beta
 
@@ -147,6 +149,8 @@ class limber:
             ps.append(np.vectorize(p))
         return ps
 
+    
+    
 
     def calculateGs(self, nzs, deltaZs):
         """
@@ -168,7 +172,6 @@ class limber:
         gs=[]
 
         for i in range(self.Ntomo):
-
             zlow=nzs[i][0]
             zhigh=nzs[i][1]
             zmid=0.5*(zhigh+zlow)
@@ -182,7 +185,7 @@ class limber:
             for j in range(N):
                 for k in range(j, N):
                     g_array[j]+=dzs[k]*self.ps[i](zmid[k])*(1-f_K_array[j]/f_K_array[k])
-
+            
             def g(z, g_array=g_array, zlow=zlow, zhigh=zhigh):
                 mask = (zlow <= z) & (z < zhigh)  # Excludes z == zhigh
                 values = g_array[mask]
@@ -199,9 +202,6 @@ class limber:
             gs.append(np.vectorize(g))
 
         return gs
-    
-
-
 
     def integrand_bkappa(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         """
@@ -398,7 +398,6 @@ class limber:
         return integrate.quad(self.integrand_biii, self.zmin, self.zmax, args=(ell1, ell2, ell3, tomo1, tomo2, tomo3), epsrel=b_proj_epsrel)[0]
 
 
-
     def prefactor_bispectrum_all(self, z, tomo1, tomo2, tomo3):
 
         scalar_input=np.isscalar(z)
@@ -505,13 +504,6 @@ class limber:
         prefactor+=p1*p2*p3/f_K/dchi_dz**2*fIA1*fIA2*fIA3
 
         return prefactor if not scalar_input else prefactor.item()
-        
-        
-
-
-
-
-
 
     def prefactor_bkappa(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         scalar_input=np.isscalar(z)
@@ -565,6 +557,7 @@ class limber:
         g2=self.gs[tomo2](z)
         p3=self.ps[tomo3](z)
         f_K = self.cosmo.fk(z)
+
         
         pre1= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g1
         pre2= 3/2/c_over_H0/c_over_H0*self.cosmo.OmM*(1+z)*g2
@@ -981,51 +974,6 @@ class limber:
         result = prefactor*(self.cosmo.powerspec(ell_over_f_K, z))
         return result
     
-
-    # OLD VERSION USING SIMPSON INTEGRATION
-    # def powerspectrum_projected(self, ell, tomo1, tomo2):
-    #     """
-    #     Integrates the projected power spectrum over redshift
-
-    #     Parameters:
-    #     ----------
-    #     z : float
-    #         Redshift.
-    #     ell : float
-    #         Multipole moment.
-    #     tomo1, tomo2 : int
-    #         Indices of the tomographic bins.
-
-    #     Returns:
-    #     -------
-    #     float
-    #         total power spectrum.
-    #     """
-    #     z_points=64
-    #     previous_result = None
-    #     it=0
-    #     # Vectorized simpson integration
-    #     while True:
-    #         #print(f"Limber integration on iteration {it}")
-    #         z_values = np.linspace(self.zmin, self.zmax, z_points)
-    #         integrand_values = np.array([
-    #             self.integrand_projected_powerspectrum(z, ell, tomo1, tomo2)
-    #             for z in z_values
-    #         ])
-    #         current_result = integrate.simpson(integrand_values, x=z_values, axis=0)
-            
-    #         mask=(current_result!=0)
-
-    #         # Check for convergence if we have a previous result
-    #         if previous_result is not None and np.all(np.abs(current_result[mask] - previous_result[mask])/current_result[mask] < p_proj_epsrel):
-    #             break
-            
-    #         # Update and double the number of points for the next loop
-    #         previous_result = current_result
-    #         z_points *= 2
-    #         it+=1
-
-    #     return current_result
 
 
     # FASTER VERSION WITH QUAD
