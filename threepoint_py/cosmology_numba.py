@@ -695,7 +695,7 @@ class cosmology_numba:
         elif self.powerspec_model == 'halofit':
             
             self.cosmo_ccl = ccl.Cosmology(Omega_c =self.OmC, Omega_b = self.OmB, h = self.h, sigma8 = self.sigma8, n_s = self.nS)
-            
+
         else:
             raise ValueError(f"{self.powerspec_model} not allowed as option for powerspectrum")
         
