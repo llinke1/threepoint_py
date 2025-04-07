@@ -7,4 +7,5 @@ from .apertureStatistics_z_dependent import apertureStatistics_z_dependent
 from .covariances import covs_3D_matter
 from .cosmopower_NN import cosmopower_NN 
 from .cosebis import cosebis
+from .cosebis_z_dependent import cosebis_z_dependent
 from .xipm import xipm

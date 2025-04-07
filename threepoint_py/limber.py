@@ -935,7 +935,73 @@ class limber:
 
         return pre1*pre2/dchi_dz*fIA2
     
+    def prefactor_powerspectrum_all(self, z, tomo1, tomo2):
 
+        scalar_input=np.isscalar(z)
+        z = np.atleast_1d(z)  # Ensure z is an array
+        prefactor = np.zeros_like(z)  # Initialize the result array
+        
+        if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo):
+            raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
+        
+
+        # Compute the required values
+        g1 = self.gs[tomo1](z)
+        if (tomo1==tomo2):
+            g2 = g1
+        else:
+            g2 = self.gs[tomo2](z)
+        
+
+        f_K = self.cosmo.fk(z)
+        dchi_dz = (self.cosmo.Einv(z) * c_over_H0)
+
+        pre1 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g1
+        if tomo1==tomo2:
+            pre2 = pre1
+        else:
+            pre2 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g2
+
+
+        prefactor = pre1 * pre2 * dchi_dz
+        
+        if self.IA_model=="None":
+            return prefactor if not scalar_input else prefactor.item()
+        
+        p1=self.ps[tomo1](z)/f_K
+        if tomo1==tomo2:
+            p2=p1
+        else:
+            p2=self.ps[tomo2](z)/f_K
+
+
+        D=self.cosmo.D1(z)
+        rho=self.cosmo.om_m_of_z(z)*rho_critical
+        fIA1=-self.AIA*C1*rho/D
+        fIA2=-self.AIA*C1*rho/D
+
+        if self.IA_model=="NLA-z":
+            redshiftScaling=self.redshiftScaling_AIA(z)
+            fIA1*=redshiftScaling
+            fIA2=fIA1
+
+            
+        if self.IA_model=="NLA-M":
+            massScaling1=self.massScaling_AIA(self.frs[tomo1], self.Mhs[tomo1], self.beta)
+            massScaling2=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
+            fIA1*=massScaling1
+            fIA2*=massScaling2
+
+        # PGI
+        prefactor+=pre1*p2/f_K*fIA2
+
+        # PIG
+        prefactor+=pre2*p1/f_K*fIA1
+
+        #PII
+        prefactor+=p1/f_K*p2/f_K*fIA1*fIA2
+
+        return prefactor if not scalar_input else prefactor.item()
 
     def integrand_projected_powerspectrum(self, z, ell, tomo1, tomo2):
         """
