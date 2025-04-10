@@ -646,7 +646,8 @@ class cosmology_numba:
         baryon_parameters = None,
         baryonify = False,
         do_precomputations = True,
-        verbose=True
+        verbose=True,
+        wiggles=True
     ):
         """
         Initializes the cosmology_numba class with the given cosmological parameters.
@@ -694,7 +695,10 @@ class cosmology_numba:
             self.emulator = baccoemu.Matter_powerspectrum(nonlinear_emu_path=non_linear_powerspectrum_fname, nonlinear_emu_details='details.pickle')
         elif self.powerspec_model == 'halofit':
             
-            self.cosmo_ccl = ccl.Cosmology(Omega_c =self.OmC, Omega_b = self.OmB, h = self.h, sigma8 = self.sigma8, n_s = self.nS)
+            if wiggles==True:
+                self.cosmo_ccl = ccl.Cosmology(Omega_c =self.OmC, Omega_b = self.OmB, h = self.h, sigma8 = self.sigma8, n_s = self.nS)#, transfer_function="eisenstein_hu_nowiggles")
+            else:
+                self.cosmo_ccl = ccl.Cosmology(Omega_c =self.OmC, Omega_b = self.OmB, h = self.h, sigma8 = self.sigma8, n_s = self.nS, transfer_function="eisenstein_hu_nowiggles")
 
         else:
             raise ValueError(f"{self.powerspec_model} not allowed as option for powerspectrum")
