@@ -757,6 +757,16 @@ class cosmology_numba:
            or(self.sigma8>self.baryon_dict['prior']['sigma8'][1])):
             raise ValueError('simga8 ='+str(self.sigma8)+' out of range ['+str(self.baryon_dict['prior']['sigma8'][0])+','+str(self.baryon_dict['prior']['sigma8'][1])+']')
              
+        if self.sigma8<self.baryon_dict['prior']['sigma8'][0]:
+            print("Warning: sigma_8 is below the prior range for the BCM model. Will extrapolate using value at the lower limit.")
+            self.sigma8_baryons=self.baryon_dict['prior']['sigma8'][0]
+        elif self.sigma8>self.baryon_dict['prior']['sigma8'][1]:
+            print("Warning: sigma_8 is above the prior range for the BCM model. Will extrapolate using value at the upper limit.")
+            self.sigma8_baryons=self.baryon_dict['prior']['sigma8'][1]
+        else:
+            self.sigma8_baryons=self.sigma8
+
+
         for name in self.baryon_parameters.keys():
             if((self.baryon_parameters[name]<self.baryon_dict['prior'][name][0])
                or(self.baryon_parameters[name]>self.baryon_dict['prior'][name][1])):
@@ -818,7 +828,7 @@ class cosmology_numba:
         params['expfactor'] = ones* 1/(1+z)
         params['Omega_m'] = ones*self.OmM 
         params['Omega_b'] = ones*self.OmB
-        params['sigma8'] = ones*self.sigma8 
+        params['sigma8'] = ones*self.sigma8_baryons
         
         return params
     
@@ -861,7 +871,7 @@ class cosmology_numba:
         params['expfactor'] = ones* 1/(1+z)
         params['Omega_m'] = ones*self.OmM 
         params['Omega_b'] = ones*self.OmB
-        params['sigma8'] = ones*self.sigma8 
+        params['sigma8'] = ones*self.sigma8_baryons
         
         return params
     
