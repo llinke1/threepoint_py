@@ -753,10 +753,6 @@ class cosmology_numba:
            or(self.OmB>self.baryon_dict['prior']['Omega_b'][1])):
             raise ValueError('Ob ='+str(self.OmB)+' out of range ['+str(self.baryon_dict['prior']['Omega_b'][0])+','+str(self.baryon_dict['prior']['Omega_b'][1])+']')
         
-        if((self.sigma8<self.baryon_dict['prior']['sigma8'][0])
-           or(self.sigma8>self.baryon_dict['prior']['sigma8'][1])):
-            raise ValueError('simga8 ='+str(self.sigma8)+' out of range ['+str(self.baryon_dict['prior']['sigma8'][0])+','+str(self.baryon_dict['prior']['sigma8'][1])+']')
-             
         if self.sigma8<self.baryon_dict['prior']['sigma8'][0]:
             print("Warning: sigma_8 is below the prior range for the BCM model. Will extrapolate using value at the lower limit.")
             self.sigma8_baryons=self.baryon_dict['prior']['sigma8'][0]
