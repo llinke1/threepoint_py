@@ -90,7 +90,8 @@ class cosebis:
             raise NotImplementedError("Only log cosebis are implemented. Change cosebitype to 'log'")
 
         if os.path.exists(fileWs):
-            print(f"Loading Ws from {fileWs}")
+            if self.verbose:
+                print(f"Loading Ws from {fileWs}")
             self.loadWs(fileWs)
         else:
             if self.verbose:
@@ -352,7 +353,7 @@ class cosebis:
         self.ell_values = np.logspace(np.log10(ell_min), np.log10(ell_max), nell)  # Logarithmically spaced
         
         for tomo1 in range(self.Ntomos):
-            for tomo2 in tqdm(range(tomo1, self.Ntomos), desc=f"preparing tomo {tomo1}"):
+            for tomo2 in tqdm(range(tomo1, self.Ntomos), desc=f"preparing tomo {tomo1}", disable=not self.verbose):
                 combi=f"{tomo1}-{tomo2}"
 
                 self.pkappas[combi]=self.precompute_pkappa(self.ell_values, tomo1, tomo2)

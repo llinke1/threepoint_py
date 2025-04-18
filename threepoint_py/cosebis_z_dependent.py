@@ -66,16 +66,10 @@ class cosebis_z_dependent:
         if self.cosebitype!="log":
             raise NotImplementedError("Only log cosebis are implemented. Change cosebitype to 'log'")
 
-        if os.path.exists(fileWs):
-            print(f"Loading Ws from {fileWs}")
-            self.loadWs(fileWs)
-        else:
-            if self.verbose:
-                print(f"File for Ws {fileWs} does not exist. Will calculate Ws.")
 
-            if os.path.exists(fileTs):
-                if self.verbose:
-                    print(f"Loading Ts from {fileTs}")
+        if os.path.exists(fileTs):
+            if self.verbose:
+                print(f"Loading Ts from {fileTs}")
                 self.loadTs(fileTs)
             else:
                 if self.verbose:
@@ -85,6 +79,15 @@ class cosebis_z_dependent:
                     raise FileNotFoundError(f"Could not find folder {folderRootsNorms} for T roots and norms. Please provide this folder!")
                 
                 self.calculateTs(folderRootsNorms, filenameTs=fileTs)
+
+        if os.path.exists(fileWs):
+            if self.verbose:
+                print(f"Loading Ws from {fileWs}")
+            self.loadWs(fileWs)
+        else:
+            if self.verbose:
+                print(f"File for Ws {fileWs} does not exist. Will calculate Ws.")
+
     
                 if self.verbose:
                     print("Finished calculating Ts")
@@ -327,6 +330,37 @@ class cosebis_z_dependent:
         P=self.cosmo.powerspec(ell/chi, z)
         return ell*P*self.Ws[n](ell)
 
+
+    def integrand_XiPlus(self, ell, theta, z, chi):
+        P=self.cosmo.powerspec(ell/chi, z)
+        return ell*P*j0(ell*theta)
+    
+
+    def xiPlus(self, theta, z, chi):
+        """
+        Computes the xi+ function for a given theta and redshift.
+
+        Parameters
+        ----------
+        theta : float
+            Angular scale in radians.
+        z : float
+            Redshift.
+
+        Returns
+        -------
+        float
+            Value of the xi+ function.
+        """
+        
+        # Set up the integration range and points for Simpson's rule
+        #ell_values = np.geomspace(self.ellMin, self.ellMax, 1000)
+        ell_values=np.linspace(1, 1000, 1000)
+        integrand_values = [self.integrand_XiPlus(ell, theta, z, chi) for ell in ell_values]
+        # Perform integration using Simpson's rule
+        result = integrate.simpson(integrand_values, x=ell_values)
+        return result/(2*np.pi)
+        
 
     def En(self, n, z):
         """
