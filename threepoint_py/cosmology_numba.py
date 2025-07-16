@@ -1025,7 +1025,8 @@ class cosmology_numba:
                     params = self.input_baryon_params(kvalues = k[mask], z=z, type='powerspec')
                     powerspec_baryon_correction[mask] = self.powerspectra_baryonification.rescaled_predictions_np(params).flatten() 
                 else:
-                    raise ValueError("You are requesting the emulator boost power spectrum at a's where the emulator is not defined. No baryon correction is applied.")
+                    powerspec_baryon_correction[mask] = np.ones_like(powerspec_baryon_correction[mask])
+                    #raise ValueError("You are requesting the emulator boost power spectrum at a's where the emulator is not defined. No baryon correction is applied.")
 
             elif self.powerspec_baryonification_type=='None':
                 pass

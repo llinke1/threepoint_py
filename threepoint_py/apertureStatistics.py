@@ -4,6 +4,7 @@ from scipy import integrate
 from numba import njit
 from .constants import *
 from tqdm import tqdm  # For progress bars
+from cubature import cubature
 
 from .utility import *
 
@@ -296,6 +297,7 @@ class apertureStatistics:
                                      self.ell1_values, self.ell2_values, self.phi_values)
 
 
+
     def Map3(self, theta1, theta2, theta3, tomo1=0, tomo2=0, tomo3=0):
         """
         Computes the third-order aperture mass statistic (Map3) by integrating the bispectrum.
@@ -323,11 +325,16 @@ class apertureStatistics:
             return self.integrand_Map3(ell1, ell2, phi, theta1, theta2, theta3, tomo1, tomo2, tomo3)
         
         # Integration options
-        opts = {'epsrel': Map3_epsrel, 'limit': 15}
+        opts = {'epsrel': Map3_epsrel, 'epsabs': 1e-12, 'limit': 20}
+       
 
         # Perform the integration
-        result, error = integrate.nquad(integrand_wrapper, [ell1_limits, ell2_limits, phi_limits], opts=opts, full_output = False)
+        result, error, info = integrate.nquad(integrand_wrapper, [ell1_limits, ell2_limits, phi_limits], opts=opts, full_output = True)
+
+
+        print(error/result)
         
+
         # Prefactor
         prefactor = 1. / 8 / np.pi**3
 

@@ -65,6 +65,8 @@ class limber:
             Can be "None", "NLA", "NLA-z", "NLA-M"
         """
         self.cosmo=cosmo
+        self._GG_prefactor_const = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM
+        self._rho0 = self.cosmo.OmM * rho_critical
 
         self.Ntomo=len(nzs)
 
@@ -102,106 +104,171 @@ class limber:
     def massScaling_AIA(self, fr=0, Mh=0, beta=1, Mp=10**13.5):
         return fr*(Mh/Mp)**beta
 
+    # def calculatePs(self, nzs, deltaZs):
+    #     """
+    #     Normalizes and interpolates the redshift distributions for each 
+    #     tomographic bin.
+
+    #     Parameters:
+    #     ----------
+    #     nzs : array
+    #         2D array of redshift values and distributions for each tomographic 
+    #         bin. Should be of form [[zlow1, zhigh1, n1], [zlow2, zhigh2, n2], ...]
+    #     deltaZs : array
+    #         Array of shifts of mean of redshift distribution
+
+    #     Returns:
+    #     -------
+    #     ps : list of function
+    #         List of functions for p(z) in each tomographic bin (Stepwise!).
+    #     """
+    #     ps=[]
+
+    #     for i in range(self.Ntomo):
+
+    #         # Shift the n(z) back to "true" values
+    #         zlow=nzs[i][0]-deltaZs[i]
+    #         zhigh=nzs[i][1]-deltaZs[i]
+    #         nz=nzs[i][2]
+
+    #         if np.max(zhigh)>self.zmax:
+    #             raise ValueError("The maximal redshift of the provided n(z) is larger than the z_max you set for the redshift integrations. \
+    #                              Adjust the z_max parameter of the cosmology object.")
+    #         dzs=zhigh-zlow
+
+    #         norm=np.sum(nz*dzs)
+    #         nz_=nz/norm
+
+    #         # Define function capturing current values
+    #         def p(z, nz=nz_, zlow=zlow, zhigh=zhigh):
+    #             mask = (zlow <= z) & (z < zhigh)  # Excludes z == zhigh
+    #             values = nz[mask]
+    #             if values.size>0:
+    #                 return values[0]
+    #             else:
+    #                 return 0
+            
+    #         ps.append(np.vectorize(p))
+    #     return ps
+
+    from scipy.interpolate import interp1d
+
     def calculatePs(self, nzs, deltaZs):
         """
         Normalizes and interpolates the redshift distributions for each 
-        tomographic bin.
+        tomographic bin using fast linear interpolation on bin centers.
 
-        Parameters:
-        ----------
-        nzs : array
-            2D array of redshift values and distributions for each tomographic 
-            bin. Should be of form [[zlow1, zhigh1, n1], [zlow2, zhigh2, n2], ...]
-        deltaZs : array
-            Array of shifts of mean of redshift distribution
-
-        Returns:
+        Returns
         -------
-        ps : list of function
-            List of functions for p(z) in each tomographic bin (Stepwise!).
+        ps : list of interpolating functions p(z)
         """
-        ps=[]
+        ps = []
 
         for i in range(self.Ntomo):
+            # Shift to true redshifts
+            zlow = nzs[i][0] - deltaZs[i]
+            zhigh = nzs[i][1] - deltaZs[i]
+            nz = nzs[i][2]
+            dzs = zhigh - zlow
 
-            # Shift the n(z) back to "true" values
-            zlow=nzs[i][0]-deltaZs[i]
-            zhigh=nzs[i][1]-deltaZs[i]
-            nz=nzs[i][2]
+            # Compute bin centers and normalize
+            zmid = 0.5 * (zlow + zhigh)
+            norm = np.sum(nz * dzs)
+            nz_norm = nz / norm
 
-            if np.max(zhigh)>self.zmax:
-                raise ValueError("The maximal redshift of the provided n(z) is larger than the z_max you set for the redshift integrations. \
-                                 Adjust the z_max parameter of the cosmology object.")
-            dzs=zhigh-zlow
+            # Interpolator using 'previous' for step-wise constant behavior
+            p_interp = interp1d(zmid, nz_norm, kind="previous", bounds_error=False, fill_value=0.0, assume_sorted=True)
+            ps.append(p_interp)
 
-            norm=np.sum(nz*dzs)
-            nz_=nz/norm
-
-            # Define function capturing current values
-            def p(z, nz=nz_, zlow=zlow, zhigh=zhigh):
-                mask = (zlow <= z) & (z < zhigh)  # Excludes z == zhigh
-                values = nz[mask]
-                if values.size>0:
-                    return values[0]
-                else:
-                    return 0
-            
-            ps.append(np.vectorize(p))
         return ps
+    
 
-    
-    
+    # def calculateGs(self, nzs, deltaZs):
+    #     """
+    #     Computes the lensing efficiency functions for each tomographic bin.
+        
+    #     Warning:
+    #     -------
+    #     Requires self.ps to be calculated. 
+
+    #     Returns:
+    #     -------
+    #     gs : list of function
+    #         List of interpolating functions for g(z) in each tomographic bin.
+    #     """
+
+    #     if not hasattr(self, 'ps'):
+    #         raise AttributeError("Cannot compute Gs because Ps have not yet been computed. Call calculatePs first!")
+
+    #     gs=[]
+
+    #     for i in range(self.Ntomo):
+    #         zlow=nzs[i][0]
+    #         zhigh=nzs[i][1]
+    #         zmid=0.5*(zhigh+zlow)
+    #         dzs=zhigh-zlow
+
+
+    #         f_K_array=self.cosmo.fk(zmid)
+
+    #         N=len(zlow)
+    #         g_array=np.zeros(N)
+    #         for j in range(N):
+    #             for k in range(j, N):
+    #                 g_array[j]+=dzs[k]*self.ps[i](zmid[k])*(1-f_K_array[j]/f_K_array[k])
+            
+    #         def g(z, g_array=g_array, zlow=zlow, zhigh=zhigh):
+    #             mask = (zlow <= z) & (z < zhigh)  # Excludes z == zhigh
+    #             values = g_array[mask]
+    #             if values.size>0:
+    #                 return values[0]
+    #             elif z>=np.max(zhigh): # If lens redshift is behind source n(z), g is zero
+    #                 return 0
+    #             elif z<np.min(zlow): # If lens redshift is smaller than smallest source redshift, assign value of smallest source redshift
+    #                 return g(np.min(zlow))
+    #             else:
+    #                 print(z)
+    #                 raise ValueError("You are requesting the g(z) at z values outside of the provided ones.")
+
+    #         gs.append(np.vectorize(g))
+
+    #     return gs
+
 
     def calculateGs(self, nzs, deltaZs):
         """
-        Computes the lensing efficiency functions for each tomographic bin.
-        
-        Warning:
-        -------
-        Requires self.ps to be calculated. 
-
-        Returns:
-        -------
-        gs : list of function
-            List of interpolating functions for g(z) in each tomographic bin.
+        Computes the lensing efficiency functions g(z) for each tomographic bin
+        using precomputed integral and fast linear interpolation.
         """
-
         if not hasattr(self, 'ps'):
             raise AttributeError("Cannot compute Gs because Ps have not yet been computed. Call calculatePs first!")
 
-        gs=[]
+        gs = []
 
         for i in range(self.Ntomo):
-            zlow=nzs[i][0]
-            zhigh=nzs[i][1]
-            zmid=0.5*(zhigh+zlow)
-            dzs=zhigh-zlow
+            # Redshift bin edges
+            zlow = nzs[i][0]
+            zhigh = nzs[i][1]
+            zmid = 0.5 * (zlow + zhigh)
+            dzs = zhigh - zlow
 
+            # Evaluate comoving distance
+            f_K = self.cosmo.fk(zmid)
+            g_array = np.zeros_like(zmid)
 
-            f_K_array=self.cosmo.fk(zmid)
+            # Compute the integral for each lens redshift z_j
+            for j in range(len(zmid)):
+                # Use only source bins beyond z_j
+                fK_j = f_K[j]
+                fK_k = f_K[j:]
+                weights = dzs[j:] * self.ps[i](zmid[j:]) * (1 - fK_j / fK_k)
+                g_array[j] = np.sum(weights)
 
-            N=len(zlow)
-            g_array=np.zeros(N)
-            for j in range(N):
-                for k in range(j, N):
-                    g_array[j]+=dzs[k]*self.ps[i](zmid[k])*(1-f_K_array[j]/f_K_array[k])
-            
-            def g(z, g_array=g_array, zlow=zlow, zhigh=zhigh):
-                mask = (zlow <= z) & (z < zhigh)  # Excludes z == zhigh
-                values = g_array[mask]
-                if values.size>0:
-                    return values[0]
-                elif z>=np.max(zhigh): # If lens redshift is behind source n(z), g is zero
-                    return 0
-                elif z<np.min(zlow): # If lens redshift is smaller than smallest source redshift, assign value of smallest source redshift
-                    return g(np.min(zlow))
-                else:
-                    print(z)
-                    raise ValueError("You are requesting the g(z) at z values outside of the provided ones.")
+            # Interpolate g(z) over zmid
+            g_interp = interp1d(zmid, g_array, kind="linear", bounds_error=False, fill_value=0.0, assume_sorted=True)
+            gs.append(g_interp)
 
-            gs.append(np.vectorize(g))
-
-        return gs
+        return gs       
 
     def integrand_bkappa(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         """
@@ -400,6 +467,8 @@ class limber:
 
     def prefactor_bispectrum_all(self, z, tomo1, tomo2, tomo3):
 
+        c_over_H0=c_over_H0*self.cosmo.h
+
         scalar_input=np.isscalar(z)
         z = np.atleast_1d(z)  # Ensure z is an array
         prefactor = np.zeros_like(z)  # Initialize the result array
@@ -425,18 +494,21 @@ class limber:
         f_K = self.cosmo.fk(z)
         dchi_dz = (self.cosmo.Einv(z) * c_over_H0)
 
-        pre1 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g1
+        pre1 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM \
+            * (1 + z) * g1
         if tomo1==tomo2:
             pre2 = pre1
         else:
-            pre2 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g2
+            pre2 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM \
+                * (1 + z) * g2
 
         if tomo1==tomo3:
             pre3=pre1
         elif tomo3==tomo2:
             pre3=pre2
         else:
-            pre3 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g3
+            pre3 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM \
+                * (1 + z) * g3
 
         prefactor = pre1 * pre2 * pre3 / f_K * dchi_dz
         
@@ -785,7 +857,7 @@ class limber:
         integrand = self.integrand_projected(z_values, ell1, ell2, ell3, tomo1, tomo2, tomo3)
  
         
-        return integrate.simpson(y=integrand, x=z_values, dx=dz)
+        return np.sum(integrand, axis=0)*dz #integrate.simpson(y=integrand, x=z_values, dx=dz)
 
 
     def prefactor_pgg(self, z, ell, tomo1, tomo2):
@@ -868,7 +940,8 @@ class limber:
         D=self.cosmo.D1(z)
         rho=self.cosmo.om_m_of_z(z)*rho_critical
         fIA=-self.AIA*C1*rho/D
-        
+
+
         if self.IA_model=="NLA-z":
             fIA*=self.redshiftScaling_AIA(z)
 
@@ -935,129 +1008,253 @@ class limber:
 
         return pre1*pre2/dchi_dz*fIA2
     
-    def prefactor_powerspectrum_all(self, z, tomo1, tomo2):
+    # def prefactor_powerspectrum_all(self, z, tomo1, tomo2):
 
-        scalar_input=np.isscalar(z)
-        z = np.atleast_1d(z)  # Ensure z is an array
-        prefactor = np.zeros_like(z)  # Initialize the result array
+    #     scalar_input=np.isscalar(z)
+    #     z = np.atleast_1d(z)  # Ensure z is an array
+    #     prefactor = np.zeros_like(z)  # Initialize the result array
         
+    #     if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo):
+    #         raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
+        
+
+    #     # Compute the required values
+    #     g1 = self.gs[tomo1](z)
+    #     if (tomo1==tomo2):
+    #         g2 = g1
+    #     else:
+    #         g2 = self.gs[tomo2](z)
+        
+
+    #     f_K = self.cosmo.fk(z)
+    #     dchi_dz = (self.cosmo.Einv(z) * c_over_H0)
+
+    #     pre1 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g1
+    #     if tomo1==tomo2:
+    #         pre2 = pre1
+    #     else:
+    #         pre2 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g2
+
+
+    #     prefactor = pre1 * pre2 * dchi_dz
+        
+    #     if self.IA_model=="None":
+    #         return prefactor if not scalar_input else prefactor.item()
+        
+    #     p1=self.ps[tomo1](z)/f_K
+    #     if tomo1==tomo2:
+    #         p2=p1
+    #     else:
+    #         p2=self.ps[tomo2](z)/f_K
+
+
+    #     D=self.cosmo.D1(z)
+    #     rho=self.cosmo.om_m_of_z(z)*rho_critical
+    #     fIA1=-self.AIA*C1*rho/D
+    #     fIA2=-self.AIA*C1*rho/D
+
+    #     if self.IA_model=="NLA-z":
+    #         redshiftScaling=self.redshiftScaling_AIA(z)
+    #         fIA1*=redshiftScaling
+    #         fIA2=fIA1
+
+            
+    #     if self.IA_model=="NLA-M":
+    #         massScaling1=self.massScaling_AIA(self.frs[tomo1], self.Mhs[tomo1], self.beta)
+    #         massScaling2=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
+    #         fIA1*=massScaling1
+    #         fIA2*=massScaling2
+
+    #     # PGI
+    #     prefactor+=pre1*p2/f_K*fIA2
+
+    #     # PIG
+    #     prefactor+=pre2*p1/f_K*fIA1
+
+    #     #PII
+    #     prefactor+=p1/f_K*p2/f_K*fIA1*fIA2
+
+    #     return prefactor if not scalar_input else prefactor.item()
+
+    def prefactor_powerspectrum_all(self, z, tomo1, tomo2):
+        scalar_input = np.isscalar(z)
+        z = np.atleast_1d(z)  # Ensure z is an array
+        prefactor = np.zeros_like(z)
+        
+
         if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo):
             raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
-        
 
-        # Compute the required values
+        # Lensing kernels
         g1 = self.gs[tomo1](z)
-        if (tomo1==tomo2):
+        if tomo1 == tomo2:
             g2 = g1
         else:
             g2 = self.gs[tomo2](z)
-        
 
         f_K = self.cosmo.fk(z)
-        dchi_dz = (self.cosmo.Einv(z) * c_over_H0)
+        dchi_dz = self.cosmo.Einv(z) * c_over_H0
 
-        pre1 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g1
-        if tomo1==tomo2:
+        # GG prefactors
+        pre1 = self._GG_prefactor_const * (1 + z) * g1
+        if tomo1 == tomo2:
             pre2 = pre1
         else:
-            pre2 = 3 / 2 / c_over_H0 / c_over_H0 * self.cosmo.OmM * (1 + z) * g2
-
+            pre2 = self._GG_prefactor_const * (1 + z) * g2
 
         prefactor = pre1 * pre2 * dchi_dz
-        
-        if self.IA_model=="None":
+
+        if self.IA_model == "None":
             return prefactor if not scalar_input else prefactor.item()
-        
-        p1=self.ps[tomo1](z)/f_K
-        if tomo1==tomo2:
-            p2=p1
+
+        # Source distributions
+        p1 = self.ps[tomo1](z) / f_K
+        if tomo1 == tomo2:
+            p2 = p1
         else:
-            p2=self.ps[tomo2](z)/f_K
+            p2 = self.ps[tomo2](z) / f_K
 
+        # Intrinsic alignment amplitudes
+        D = self.cosmo.D1(z)
+        fIA1 = -self.AIA * C1 * self._rho0/ D
+        fIA2 = -self.AIA * C1 * self._rho0 / D
 
-        D=self.cosmo.D1(z)
-        rho=self.cosmo.om_m_of_z(z)*rho_critical
-        fIA1=-self.AIA*C1*rho/D
-        fIA2=-self.AIA*C1*rho/D
+        if self.IA_model == "NLA-z":
+            redshiftScaling = self.redshiftScaling_AIA(z)
+            fIA1 *= redshiftScaling
+            fIA2 = fIA1
 
-        if self.IA_model=="NLA-z":
-            redshiftScaling=self.redshiftScaling_AIA(z)
-            fIA1*=redshiftScaling
-            fIA2=fIA1
-
-            
-        if self.IA_model=="NLA-M":
-            massScaling1=self.massScaling_AIA(self.frs[tomo1], self.Mhs[tomo1], self.beta)
-            massScaling2=self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
-            fIA1*=massScaling1
-            fIA2*=massScaling2
+        if self.IA_model == "NLA-M":
+            massScaling1 = self.massScaling_AIA(self.frs[tomo1], self.Mhs[tomo1], self.beta)
+            massScaling2 = self.massScaling_AIA(self.frs[tomo2], self.Mhs[tomo2], self.beta)
+            fIA1 *= massScaling1
+            fIA2 *= massScaling2
 
         # PGI
-        prefactor+=pre1*p2/f_K*fIA2
-
+        prefactor += pre1 * p2 * fIA2
         # PIG
-        prefactor+=pre2*p1/f_K*fIA1
+        prefactor += pre2 * p1 * fIA1
+        # PII
+        prefactor += p1 * p2 * fIA1 * fIA2 / dchi_dz
 
-        #PII
-        prefactor+=p1/f_K*p2/f_K*fIA1*fIA2
+        return prefactor if not scalar_input else prefactor.item()              
 
-        return prefactor if not scalar_input else prefactor.item()
+
+
+
+
+    def powerspectrum_projected(self, ell_array, tomo1, tomo2):
+        ell_array = np.atleast_1d(ell_array)
+        return np.array([self.powerspectrum_projected_one_ell(ell, tomo1, tomo2) for ell in ell_array])
+
+
+    
 
     def integrand_projected_powerspectrum(self, z, ell, tomo1, tomo2):
         """
-        Computes the integrand for the projected power spectrum with galaxy 
-        and intrinsic alignment terms.
-
-        Parameters:
-        ----------
-        z : float
-            Redshift.
-        ell : float
-            Multipole moment.
-        tomo1, tomo2 : int
-            Indices of the tomographic bins.
-
-        Returns:
-        -------
-        float
-            integrand for the total power spectrum.
+        Vectorized in z: Accepts scalar or array z.
+        Returns array of integrand values matching shape of z.
         """
+        z = np.atleast_1d(z)
+        
+        # Vectorized prefactor (must also return array)
+        prefactor = self.prefactor_powerspectrum_all(z, tomo1, tomo2)
 
-        prefactor = self.prefactor_pgg(z, ell, tomo1, tomo2)
-        
-        if self.IA_model!="None":
-            prefactor+=self.prefactor_pgi(z, ell, tomo1, tomo2)
-            prefactor+=self.prefactor_pgi(z, ell, tomo2, tomo1)
-            prefactor+=self.prefactor_pii(z, ell, tomo1, tomo2)
-        else:
-            pass
-        
-        if(prefactor==0):
-            return np.zeros_like(ell)
-        
+        # Compute f_K and ell/f_K for each z
         f_K = self.cosmo.fk(z)
-        ell_over_f_K = ell / f_K
-        result = prefactor*(self.cosmo.powerspec(ell_over_f_K, z))
-        return result
-    
+        ell_over_f_K = (ell + 0.5) / f_K
 
+        # Evaluate powerspectrum at all k(z)
+        pk = pk = np.array([self.cosmo.powerspec(k, zi) for k, zi in zip(ell_over_f_K, z)])
+
+        result = prefactor * pk
+
+        return result
+
+    def powerspectrum_projected_one_ell(self, ell, tomo1, tomo2, n_quad=64):
+        """
+        Compute projected power spectrum for one ell using fixed Gauss-Legendre quadrature.
+        Ensures integrand is 1D array and returns scalar result.
+        """
+        xi, wi = np.polynomial.legendre.leggauss(n_quad)
+        zmin, zmax = self.zmin, self.zmax
+        z = 0.5 * (xi + 1) * (zmax - zmin) + zmin
+        dz = 0.5 * (zmax - zmin)
+
+        # Ensure integrand is 1D array of length n_quad
+        integrand_vals = self.integrand_projected_powerspectrum(z, ell, tomo1, tomo2)
+        integrand_vals = np.atleast_1d(integrand_vals).flatten()  # Ensure shape (n_quad,)
+
+        if integrand_vals.shape != wi.shape:
+            raise ValueError(f"Shape mismatch: integrand_vals {integrand_vals.shape}, weights {wi.shape}")
+
+        result = dz * np.dot(wi, integrand_vals)
+        return result.item()  # Ensure scalar return
 
     # FASTER VERSION WITH QUAD
     # I tried parallelizing this, but could not find a way to make it work.
-    def powerspectrum_projected(self, ell_array, tomo1, tomo2):
-        results = []
-        ell_array=np.atleast_1d(ell_array)
-        for ell in ell_array:
-            result=self.powerspectrum_projected_one_ell(ell, tomo1, tomo2)
-            results.append(result)
-        return np.array(results)
+    # def powerspectrum_projected(self, ell_array, tomo1, tomo2):
+    #     results = []
+    #     ell_array=np.atleast_1d(ell_array)
+    #     for ell in ell_array:
+    #         result=self.powerspectrum_projected_one_ell(ell, tomo1, tomo2)
+    #         results.append(result)
+    #     return np.array(results)
+
+    # def powerspectrum_projected_one_ell(self, ell, tomo1, tomo2):
+    #     def integrand(z):
+    #         return self.integrand_projected_powerspectrum(z, ell, tomo1, tomo2)
+    #     result, _ = integrate.quad(integrand, self.zmin, self.zmax, epsrel=p_proj_epsrel, epsabs=1e-10, limit=50)
+
+    #     return result
 
 
-    def powerspectrum_projected_one_ell(self, ell, tomo1, tomo2):
-        def integrand(z):
-            return self.integrand_projected_powerspectrum(z, ell, tomo1, tomo2)
-        result, _ = integrate.quad(integrand, self.zmin, self.zmax, epsrel=p_proj_epsrel)
 
-        return result
+
+    # def powerspectrum_projected_one_ell(self, ell, tomo1, tomo2, n_quad=64):
+    #     """
+    #     Compute projected power spectrum for one ell using fixed Gauss-Legendre quadrature.
+        
+    #     Parameters
+    #     ----------
+    #     ell : float
+    #         Multipole moment.
+    #     tomo1, tomo2 : int
+    #         Tomographic bins.
+    #     n_quad : int
+    #         Number of quadrature points (default: 64).
+            
+    #     Returns
+    #     -------
+    #     float
+    #         Projected power spectrum at this ell.
+    #     """
+    #     # Gauss-Legendre points and weights on [-1, 1]
+    #     xi, wi = np.polynomial.legendre.leggauss(n_quad)
+        
+    #     # Map to [zmin, zmax]
+    #     zmin, zmax = self.zmin, self.zmax
+    #     z = 0.5 * (xi + 1) * (zmax - zmin) + zmin
+    #     dz = 0.5 * (zmax - zmin)
+        
+    #     # Evaluate integrand at all z points (vectorized)
+    #     #integrand_vals = np.array([self.integrand_projected_powerspectrum(zi, ell, tomo1, tomo2) for zi in z])
+    #     integrand_vals = self.integrand_projected_powerspectrum(z, ell, tomo1, tomo2)
+        
+    #     # Gauss-Legendre integration
+    #     result = dz * np.dot(wi, integrand_vals)
+        
+    #     return result   
+    
+
+    #     prefactor=self.prefactor_powerspectrum_all(z, tomo1, tomo2)
+        
+    #     # if(prefactor==0):
+    #     #     return np.zeros_like(ell)
+        
+    #     f_K = self.cosmo.fk(z)
+    #     ell_over_f_K = (ell+0.5) / f_K
+    #     result = prefactor*(self.cosmo.powerspec(ell_over_f_K, z))
+    #     return result
     
 
