@@ -36,7 +36,9 @@ class limber:
             self,
             cosmo,
             nzs,
-            deltaZs=None
+            deltaZs=None,
+            A_IA=0.0,
+            B_IA=0.0
     ):
         """
         Initializes the Limber class with cosmological parameters, redshift 
@@ -73,8 +75,8 @@ class limber:
         # Get interpolated gs
         self.gs=self.calculateGs(nzs,deltaZs)
 
-        self.AIA=self.cosmo.A_IA
-        self.BIA=self.cosmo.B_IA
+        self.AIA=A_IA
+        self.BIA=B_IA
 
     def redshiftScaling_AIA(self, z, zp=0.3):
         if self.BIA==0:

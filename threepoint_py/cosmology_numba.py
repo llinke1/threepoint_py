@@ -3,12 +3,15 @@ from scipy.interpolate import interp1d
 import scipy.integrate as integrate
 from .cosmopower_NN import cosmopower_NN 
 from numba import njit
+import sys
 import baccoemu
 import pyccl as ccl
-
+import camb
+from camb import model
 from .constants import *
 import warnings
-
+from scipy import interpolate
+import time
 
 c_over_H0=2997.92
 
@@ -597,7 +600,6 @@ class cosmology_numba:
         OmL (float): Dark energy density parameter.
         OmM (float): Total matter density parameter (OmB + OmC).
         f_b (float): Baryon fraction.
-        A_IA (float): Amplitude of intrinsic alignment.
         powerspec_model (str): Model for the power spectrum. (currently only 'baccoemu' implemented)
         powerspec_type (str): Type of the power spectrum ('linear' or 'non_linear').
         baryon_dict (dict): Dictionary of baryon parameters.
@@ -613,18 +615,27 @@ class cosmology_numba:
         self,
         h=0.7,
         sigma8=0.8,
+        As=None,
         OmB=0.05,
         OmC=0.25,
+        Omnu=0.00139,
+        mnu=0.06,
         nS=0.96,
         w=-1,
         OmL=0.7,
-        A_IA=0,
-        B_IA=0,
         zmin=0,
         zmax=3,
         zbins=256,
+        kmin= 0.0001,
+        kmax= 20.0,
+        
         powerspec = 'baccoemu',
         powerspec_type = 'non_linear',
+        camb_powerspectrum_interpolation = True,
+        camb_number_points_interpolation = 2000,
+        
+        non_linear_powerspectrum_fname = '',
+        
         baryon_dict = None,
         baryon_parameters = None,
         baryonify = False,
@@ -640,7 +651,6 @@ class cosmology_numba:
             nS (float): Scalar spectral index.
             w (float): Equation of state parameter for dark energy.
             OmL (float): Dark energy density parameter.
-            A_IA (float): Amplitude of intrinsic alignment.
             zmin (float): Minimum redshift for calculations.
             zmax (float): Maximum redshift for calculations.
             zbins (int): Number of redshift bins for precomputation.
@@ -650,40 +660,129 @@ class cosmology_numba:
             baryon_parameters (dict): User-defined baryon parameters (if any).
             baryonify (bool): Whether to include baryonification.
         """
+        
+        self.zmin = zmin
+        self.zmax = zmax
+        self.kmin = kmin
+        self.kmax = kmax
 
         self.h = h
         self.sigma8 = sigma8
+        self.As = As
         self.OmB = OmB
         self.OmC = OmC
+        self.Omnu = Omnu
         self.nS = nS
         self.w = w
         self.OmL = OmL
         self.OmM = OmB + OmC 
         self.f_b = self.OmB/self.OmM 
-        self.A_IA = A_IA
-        self.B_IA= B_IA
-
-        self.zmin=zmin
-        self.zmax=zmax
         
+        self.mnu = mnu
+
         self.powerspec_model = powerspec
         self.powerspec_type = powerspec_type
         
+        self.baryon_dict = baryon_dict
+        self.baryon_parameters = baryon_parameters
+        self.powerspectrum_interpolation = camb_powerspectrum_interpolation
         
         if self.powerspec_model == None:
             warnings.warn("No powerspectrum model is set.")
         elif self.powerspec_model == 'baccoemu':
-            self.emulator=baccoemu.Matter_powerspectrum()
-        elif self.powerspec_model == 'halofit':           
-            self.cosmo_ccl = ccl.Cosmology(Omega_c =self.OmC, Omega_b = self.OmB, h = self.h, sigma8 = self.sigma8, n_s = self.nS)
-            self.emulator=baccoemu.Matter_powerspectrum()           
+            # self.emulator=baccoemu.Matter_powerspectrum()
+            self.emulator = baccoemu.Matter_powerspectrum(nonlinear_emu_path=non_linear_powerspectrum_fname, nonlinear_emu_details='details.pickle')
+           
+        elif self.powerspec_model == 'ccl_mead2020':
+            
+            self.cosmo_ccl = ccl.Cosmology(
+                Omega_c=self.OmC,
+                Omega_b=self.OmB,
+                h=self.h,
+                sigma8=self.sigma8,
+                n_s=self.nS,
+                m_nu=self.mnu,
+                w0=self.w,
+                wa=0.0,
+                transfer_function="boltzmann_camb",
+                matter_power_spectrum="camb",
+                extra_parameters = {'camb':{"halofit_version": 'mead2020'}},
+            )
+             
+        elif self.powerspec_model == 'ccl_mead2020_feedback':
+            
+            self.cosmo_ccl = ccl.Cosmology(
+                Omega_c=self.OmC,
+                Omega_b=self.OmB,
+                h=self.h,
+                sigma8=self.sigma8,
+                n_s=self.nS,
+                m_nu=self.mnu,
+                w0=self.w,
+                wa=0.0,
+                transfer_function="boltzmann_camb",
+                matter_power_spectrum="camb",
+                extra_parameters = {'camb':{"halofit_version": 'mead2020_feedback',"HMCode_logT_AGN": self.baryon_parameters.get('logT_AGN')}}
+            )
+            
+        elif self.powerspec_model == 'ccl_halofit':
+            
+            self.cosmo_ccl = ccl.Cosmology(
+                Omega_c=self.OmC,
+                Omega_b=self.OmB,
+                h=self.h,
+                sigma8=self.sigma8,
+                n_s=self.nS,
+                m_nu=self.mnu,
+                w0=self.w,
+                wa=0.0,
+                transfer_function="boltzmann_camb",
+                matter_power_spectrum="halofit"
+            )
+        
+        elif self.powerspec_model == 'camb_mead2020' or self.powerspec_model == 'camb_mead2020_feedback':
+            
+             
+            # Give cosmology dictionary to CAMB
+            pars = camb.set_params(H0=self.h*100, 
+                                ombh2=self.OmB*self.h**2,
+                                omch2=self.OmC*self.h**2, 
+                                mnu=self.mnu,
+                                nnu=3.044,
+                                standard_neutrino_neff=3.044, 
+                                omk=0,  
+                                As=self.As,
+                                ns=self.nS, 
+                                WantTransfer=True
+                                )
+
+            pars.set_matter_power(redshifts=np.linspace(self.zmin, self.zmax, zbins), kmax=self.kmax) 
+
+            # enable HMCode with baryon feedback
+            pars.NonLinear = model.NonLinear_both
+            if(self.powerspec_model == 'camb_mead2020') :
+                pars.NonLinearModel.set_params(halofit_version='mead2020')
+            else:   
+                pars.NonLinearModel.set_params(halofit_version='mead2020_feedback',
+                                        HMCode_logT_AGN=self.baryon_parameters.get('logT_AGN'))
+
+            self.cosmo_camb = camb.get_results(pars)
+            
+            
+            
+            if(self.powerspectrum_interpolation):
+                
+                z_arr = np.linspace(zmin,zmax,camb_number_points_interpolation)
+                k_arr = np.logspace(np.log10(self.kmin),np.log10(self.kmax),camb_number_points_interpolation)
+                
+                Pk_out = np.log10(self.cosmo_camb.get_matter_power_interpolator(nonlinear=True, hubble_units=True, k_hunit=True).P(z_arr,k_arr))
+                self.P_camb_nonlinear_interp = interpolate.RectBivariateSpline(z_arr , k_arr, Pk_out, kx=1, ky=1)
+                
+                Pk_out = np.log10(self.cosmo_camb.get_matter_power_interpolator(nonlinear=False, hubble_units=True, k_hunit=True).P(z_arr,k_arr))
+                self.P_camb_linear_interp = interpolate.RectBivariateSpline(z_arr , k_arr, Pk_out, kx=1, ky=1)
+                
         else:
             raise ValueError(f"{self.powerspec_model} not allowed as option for powerspectrum")
-        
-        
-        self.baryon_dict = baryon_dict
-        self.baryon_parameters = baryon_parameters
-        
         
         
         if baryon_dict is not None:
@@ -920,10 +1019,11 @@ class cosmology_numba:
                         pass
                 else: # Warning if we are outside the requested range
                     raise ValueError("You are requesting the Bacco linear power spectrum at a's where the emulator is not defined. I am setting the value to zero.")
+            
             # If wanted - calculate the non-linear powerspectrum
-            elif(self.powerspec_type=='non_linear'):
+            if(self.powerspec_type=='non_linear'):
                 if((a>0.275)&(a<=1.0)):
-                    mask = (k<4.692772528625323)&(k>1e-2)
+                    mask = (k<9.803459558866939)&(k>1e-4)
                     if(np.sum(mask)==1): # If there is only one k value we need to pad the k-array with another value because bacco requires at least two k values
                         ktmp=np.array([k[mask][0], 1e-3])
                         _, pktmp = self.emulator.get_nonlinear_pk(k=(ktmp), baryonic_boost=False, **params_bacco)
@@ -933,29 +1033,52 @@ class cosmology_numba:
                     else:
                         pass
                 else:
-                    warnings.warn("You are requesting the Bacco linear or non-linear power spectrum at k's and a's where the emulator is not defined. \
-                                  I am setting the value to zero.")
+                    warnings.warn("You are requesting the Bacco linear or non-linear power spectrum at a's where the emulator is not defined. I am setting the value to zero.")
             else:
                 raise ValueError(f"powerspec_type {self.powerspec_type} is not defined, use 'non_linear' or 'linear'")
-        
-        elif self.powerspec_model=='halofit':   
+          
+        elif self.powerspec_model=='ccl_halofit': 
+            
             if(self.powerspec_type=='non_linear'):
-                pk = self.cosmo_ccl.nonlin_matter_power(k*self.h, a)*self.h*self.h*self.h 
+                if(k<self.kmax):
+                    pk = self.cosmo_ccl.nonlin_matter_power(k*self.h, a)*self.h*self.h*self.h 
             else:
                 pk = self.cosmo_ccl.linear_power(k*self.h, a)*self.h*self.h*self.h 
+                
+        elif self.powerspec_model=='ccl_mead2020' or self.powerspec_model=='ccl_mead2020_feedback': 
+            
+            if(self.powerspec_type=='non_linear'):
+                if(k<self.kmax):
+                    pk = self.cosmo_ccl.nonlin_matter_power(k*self.h, a)*self.h*self.h*self.h 
+            else:
+                pk = self.cosmo_ccl.linear_power(k*self.h, a)*self.h*self.h*self.h 
+                
+        elif self.powerspec_model=='camb_mead2020' or self.powerspec_model=='camb_mead2020_feedback':
+            if(self.powerspectrum_interpolation):
+                if(self.powerspec_type=='non_linear'):
+                    if(k<self.kmax):
+                        pk = 10**self.P_camb_nonlinear_interp(z,k)
+                else:
+                    pk = 10**self.P_camb_linear_interp(z,k)
+            else:     
+                if(self.powerspec_type=='non_linear'):
+                    if(k<self.kmax):
+                        pk = self.cosmo_camb.get_matter_power_interpolator(nonlinear=True, hubble_units=True, k_hunit=True).P(z,k)
+                else:
+                    pk = self.cosmo_camb.get_matter_power_interpolator(nonlinear=False, hubble_units=True, k_hunit=True).P(z,k)
+                    
         else:
-            raise ValueError("Powerspectrum model is not set! Use either 'baccoemu' or 'halofit'")
-        
-
-        powerspec_baryon_correction=np.ones_like(k)
-
-        if self.baryonify:
+            raise ValueError("Powerspectrum model is not set! Use either baccoemu or halofit")
+    
+        if(self.baryonify):
+            
+            powerspec_baryon_correction=np.zeros_like(k)
             mask = (k>self.baryon_kmin)&(k<self.baryon_kmax)
             powerspec_baryon_correction[mask] = 1.0 
+                
             if self.powerspec_baryonification_type=='baccoemu_boost':
                 if not hasattr(self, 'baryon_parameters'):
-                    raise ValueError("If you want to use the bacco baryonification you need to give the bacco baryon parameters! \
-                                     Use cosmo.baryonParams=baryonParams for this!")
+                    raise ValueError("If you want to use the bacco baryonification you need to give the bacco baryon parameters! Use cosmo.baryonParams=baryonParams for this!")
                 
                 params_bacco={
                             'omega_cold'    : self.OmM,
@@ -979,8 +1102,7 @@ class cosmology_numba:
                 if((z<self.baryon_zmax) & (z>=self.baryon_zmin)): 
                     _, powerspec_baryon_correction[mask] = self.emulator.get_baryonic_boost(k=k[mask], **params_bacco)
                 else:
-                    raise ValueError("You are requesting the Bacco boost power spectrum at a's where the emulator is not defined. \
-                                     No baryon correction is applied.")
+                    raise ValueError("You are requesting the Bacco boost power spectrum at a's where the emulator is not defined. No baryon correction is applied.")
                     
                 
             elif self.powerspec_baryonification_type=='user':
@@ -988,17 +1110,18 @@ class cosmology_numba:
                     params = self.input_baryon_params(kvalues = k[mask], z=z, type='powerspec')
                     powerspec_baryon_correction[mask] = self.powerspectra_baryonification.rescaled_predictions_np(params).flatten() 
                 else:
-                    raise ValueError("You are requesting the emulator boost power spectrum at a's where the emulator is not defined. \
-                                     No baryon correction is applied.")
+                    raise ValueError("You are requesting the emulator boost power spectrum at a's where the emulator is not defined. No baryon correction is applied.")
 
             elif self.powerspec_baryonification_type=='None':
                 pass
             else:
-                raise ValueError(f"{self.powerspec_baryonification_type} not implemented as baryonification for powerspectrum, \
-                                 use either 'user' or 'bacco_emu_boost' as powerspec_baryonification_type")
+                raise ValueError(f"{self.powerspec_baryonification_type} not implemented as baryonification for powerspectrum, use either user or Ps_nonlin_bary_bacco as powerspec_baryonification_type")
 
-        return pk*powerspec_baryon_correction
-        
+
+            return pk*powerspec_baryon_correction
+        else:
+            return pk
+    
 
 
     
@@ -1047,6 +1170,7 @@ class cosmology_numba:
 
         if verbose:
             print("Done with precomputations")
+
 
 
     def bispec(self, k1, k2, k3, z):
