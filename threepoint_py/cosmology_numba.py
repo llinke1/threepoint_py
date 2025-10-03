@@ -1036,9 +1036,8 @@ class cosmology_numba:
                         pass
                 else: # Warning if we are outside the requested range
                     raise ValueError("You are requesting the Bacco linear power spectrum at a's where the emulator is not defined. I am setting the value to zero.")
-            
             # If wanted - calculate the non-linear powerspectrum
-            if(self.powerspec_type=='non_linear'):
+            elif(self.powerspec_type=='non_linear'):
                 if((a>0.275)&(a<=1.0)):
                     mask = (k<9.803459558866939)&(k>1e-4)
                     if(np.sum(mask)==1): # If there is only one k value we need to pad the k-array with another value because bacco requires at least two k values
@@ -1093,7 +1092,6 @@ class cosmology_numba:
         if self.baryonify:
             mask = (k>self.baryon_kmin)&(k<self.baryon_kmax)
             powerspec_baryon_correction[mask] = 1.0 
-                
             if self.powerspec_baryonification_type=='baccoemu_boost':
 
                 if self.powerspec_model!='baccoemu':
@@ -1191,7 +1189,6 @@ class cosmology_numba:
 
         if verbose:
             print("Done with precomputations")
-
 
 
     def bispec(self, k1, k2, k3, z):

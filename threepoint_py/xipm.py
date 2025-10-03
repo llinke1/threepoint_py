@@ -112,7 +112,6 @@ class xipm:
         for tomo1 in range(self.Ntomos):
             for tomo2 in tqdm(range(tomo1, self.Ntomos), desc=f"preparing tomo {tomo1}"):
                 combi=f"{tomo1}-{tomo2}"
-               
                 self.pkappas[combi]=self.precompute_pkappa(self.ell_values, tomo1, tomo2)
                 self.ell_times_pkappas[combi]=self.ell_values*self.pkappas[combi]
 

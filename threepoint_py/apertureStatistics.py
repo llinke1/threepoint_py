@@ -73,6 +73,7 @@ def integrand_Map3_helper(ell1, ell2, phi, theta1, theta2, theta3, bkappas, ell1
     ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
 
     # Interpolate bkappa
+    # Note that we interpolate not log(Bkappa) but Bkappa directly, as Bkappa can be negative
     bk=custom_interpolate(ell1_values, ell2_values, phi_values, bkappas, np.log10(ell1), np.log10(ell2), phi)
    
     return ell1 * ell2 * bk * uHat(ell1 * theta1) * uHat(ell2 * theta2) * uHat(ell3 * theta3)
@@ -160,7 +161,7 @@ def integrand_Map2_helper(ell, theta, pkappas, ell_values, shapenoise):
 
     # Interpolate bkappa
     pk = custom_interpolate_1d(ell_values, pkappas, np.log10(ell))    
-    
+
     return ell * (pk+shapenoise) * uHat(ell * theta) **2
 
 
