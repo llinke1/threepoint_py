@@ -124,9 +124,10 @@ def integrand_Map3_helper(ell1, ell2, phi, theta1, theta2, theta3, bkappas, ell1
 
     ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
 
+    
     # Interpolate bkappa
     bk=custom_interpolate(ell1_values, ell2_values, phi_values, bkappas, np.log10(ell1), np.log10(ell2), phi)
-   
+
     return bk * uHat(ell1 * theta1) * uHat(ell2 * theta2) * uHat(ell3 * theta3)
 
 
@@ -295,7 +296,6 @@ class apertureStatistics:
         """
 
         self.bkappas={}
-        self.ell12_bkappas={}
 
         self.ell1_values = np.logspace(np.log10(ell_min), np.log10(ell_max), nell)  # Logarithmically spaced
         self.ell2_values = np.logspace(np.log10(ell_min), np.log10(ell_max), nell)  # Logarithmically spaced
@@ -307,8 +307,8 @@ class apertureStatistics:
                 for tomo3 in tqdm(range(tomo2, self.Ntomos), desc=f"preparing tomo {tomo1}-{tomo2}"):
                     combi=f"{tomo1}-{tomo2}-{tomo3}"
                     ## making use of the symmetry that B is symetric in from 0 pi and and then from pi two 2pi.
-                    self.bkappas[combi], self.ell12_bkappas[combi] = self.precompute_bkappa(self.ell1_values, self.ell2_values, self.phi_values, tomo1, tomo2, tomo3)
-                    
+                    self.bkappas[combi] = self.precompute_bkappa(self.ell1_values, self.ell2_values, self.phi_values, tomo1, tomo2, tomo3)
+           
         self.ell1_values = np.log10(self.ell1_values)
         self.ell2_values = np.log10(self.ell2_values) 
 
@@ -338,7 +338,6 @@ class apertureStatistics:
         # Compute bkappa values on the grid
         ## making use of the symetrie that B(ell1,ell2,phi)=B(ell2,ell1,phi)
         bkappa_grid = np.zeros((len(ell1_values), len(ell2_values), len(phi_values)))
-        bkappa_grid_timesell12 = np.zeros((len(ell1_values), len(ell2_values), len(phi_values)))
         for i in tqdm(np.arange(0,len(ell1_values)),desc='ell integration'):
             for j in np.arange(i,len(ell2_values)):
                 for k, phi in enumerate(phi_values):
@@ -346,11 +345,13 @@ class apertureStatistics:
                     ell3 = np.sqrt(ell1**2 + ell2**2 + 2 * ell1 * ell2 * np.cos(phi))
                     bkappa_grid[i, j, k] = self.limber.bispectrum_projected_simps(ell1, ell2, ell3, tomo1, tomo2, tomo3, z_points=self.z_points)
                     bkappa_grid[j, i, k] = bkappa_grid[i, j, k]
-                    
-                    bkappa_grid_timesell12[i, j, k] = ell1*ell2*bkappa_grid[i, j, k]
-                    bkappa_grid_timesell12[j, i, k] = ell1*ell2*bkappa_grid[j, i, k]
 
-        return bkappa_grid, bkappa_grid_timesell12
+        bkappa_grid[np.where(bkappa_grid<=0)]=np.min(bkappa_grid[np.where(bkappa_grid>0)])/10 # Assign smallest positive value of bkappa divided by 10 to values that are negative
+        bkappa_grid = np.log10(bkappa_grid)
+        bkappa_grid[np.where(np.isnan(bkappa_grid))]=0.0 #Get rid of nans
+        bkappa_grid[np.where(np.isinf(bkappa_grid))]=0.0 #Get rid of infs
+        
+        return bkappa_grid
     
 
     def integrand_Map3(self, ell1, ell2, phi, theta1, theta2, theta3, tomo1, tomo2, tomo3):
@@ -434,16 +435,15 @@ class apertureStatistics:
         """
 
         self.pkappas={}
-        self.ell_times_pkappas={}
 
         self.ell_values = np.logspace(np.log10(ell_min), np.log10(ell_max), nell)  # Logarithmically spaced
         
         for tomo1 in range(self.Ntomos):
             for tomo2 in tqdm(range(tomo1, self.Ntomos), desc=f"preparing tomo {tomo1}"):
                 combi=f"{tomo1}-{tomo2}"
+
                 self.pkappas[combi]=self.precompute_pkappa(self.ell_values, tomo1, tomo2)
-                self.ell_times_pkappas[combi]=self.ell_values*self.pkappas[combi]
-                
+
         self.ell_values = np.log10(self.ell_values)
     
 
@@ -466,6 +466,11 @@ class apertureStatistics:
 
         # Compute pkappa values on the grid
         pkappa_grid = self.limber.powerspectrum_projected(ell_values, tomo1, tomo2)
+        pkappa_grid[np.where(pkappa_grid<=0)]=np.min(pkappa_grid[np.where(pkappa_grid>0)])/10
+        pkappa_grid = np.log10(pkappa_grid)
+        pkappa_grid[np.where(np.isnan(pkappa_grid))]=0.0
+        pkappa_grid[np.where(np.isinf(pkappa_grid))]=0.0
+
         return pkappa_grid
 
 

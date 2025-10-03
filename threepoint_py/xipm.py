@@ -106,15 +106,14 @@ class xipm:
         """
 
         self.pkappas={}
-        self.ell_times_pkappas={}
 
         self.ell_values = np.logspace(np.log10(ell_min), np.log10(ell_max), nell)  # Logarithmically spaced
         
         for tomo1 in range(self.Ntomos):
             for tomo2 in tqdm(range(tomo1, self.Ntomos), desc=f"preparing tomo {tomo1}"):
                 combi=f"{tomo1}-{tomo2}"
+
                 self.pkappas[combi]=self.precompute_pkappa(self.ell_values, tomo1, tomo2)
-                self.ell_times_pkappas[combi]=self.ell_values*self.pkappas[combi]
 
 
         self.ell_values = np.log10(self.ell_values)
@@ -141,10 +140,16 @@ class xipm:
         # Compute bkappa values on the grid
         pkappa_grid = self.limber.powerspectrum_projected(ell_values, tomo1, tomo2)
         
+        
+        pkappa_grid[np.where(pkappa_grid<=0)[0]] = np.min(pkappa_grid[np.where(pkappa_grid>0)[0]])/10
+        pkappa_grid = np.log10(pkappa_grid)
+        pkappa_grid[np.where(np.isnan(pkappa_grid))]=0.0
+        pkappa_grid[np.where(np.isinf(pkappa_grid))]=0.0
+
         return pkappa_grid
 
 
-    def integrand_xipm(self, ell, theta, order, tomo1, tomo2):
+    def integrand_xiplus(self, ell, theta, order, tomo1, tomo2):
         """
         Computes the integrand for the En COSEBI moment.
 
@@ -193,7 +198,7 @@ class xipm:
         """
             # Set up the integration range and points for Simpson's rule
         ell_values = np.geomspace(10**np.min(self.ell_values), 10**np.max(self.ell_values), nell)  # 1000 points for accuracy
-        integrand_values = [self.integrand_xipm(ell, theta, 0, tomo1, tomo2) for ell in ell_values]
+        integrand_values = [self.integrand_xiplus(ell, theta, 0, tomo1, tomo2) for ell in ell_values]
         
         # Perform integration using Simpson's rule
         result = integrate.simpson(integrand_values, x=ell_values)
@@ -223,7 +228,7 @@ class xipm:
         """
             # Set up the integration range and points for Simpson's rule
         ell_values = np.geomspace(10**np.min(self.ell_values), 10**np.max(self.ell_values), nell)  # 1000 points for accuracy
-        integrand_values = [self.integrand_xipm(ell, theta, 4, tomo1, tomo2) for ell in ell_values]
+        integrand_values = [self.integrand_xiplus(ell, theta, 4, tomo1, tomo2) for ell in ell_values]
         
         # Perform integration using Simpson's rule
         result = integrate.simpson(integrand_values, x=ell_values)
