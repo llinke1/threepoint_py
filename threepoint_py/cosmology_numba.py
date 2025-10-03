@@ -401,6 +401,8 @@ def lgr_(z, OmM, OmL, w, eps=1e-4):
 
     a=1./(1.+z)
     a0=1./1100.
+    loga=np.log(a)
+    loga0=np.log(a0)
 
     yp=-1.
     n=10
@@ -639,6 +641,9 @@ class cosmology_numba:
         baryon_dict = None,
         baryon_parameters = None,
         baryonify = False,
+        do_precomputations = True,
+        verbose=True,
+        wiggles=True
     ):
         """
         Initializes the cosmology_numba class with the given cosmological parameters.
@@ -682,6 +687,7 @@ class cosmology_numba:
 
         self.powerspec_model = powerspec
         self.powerspec_type = powerspec_type
+
         
         self.baryon_dict = baryon_dict
         self.baryon_parameters = baryon_parameters
@@ -726,19 +732,23 @@ class cosmology_numba:
             )
             
         elif self.powerspec_model == 'ccl_halofit':
+
             
-            self.cosmo_ccl = ccl.Cosmology(
-                Omega_c=self.OmC,
-                Omega_b=self.OmB,
-                h=self.h,
-                sigma8=self.sigma8,
-                n_s=self.nS,
-                m_nu=self.mnu,
-                w0=self.w,
-                wa=0.0,
-                transfer_function="boltzmann_camb",
-                matter_power_spectrum="halofit"
-            )
+            if wiggles==True:      
+              self.cosmo_ccl = ccl.Cosmology(
+                  Omega_c=self.OmC,
+                  Omega_b=self.OmB,
+                  h=self.h,
+                  sigma8=self.sigma8,
+                  n_s=self.nS,
+                  m_nu=self.mnu,
+                  w0=self.w,
+                  wa=0.0,
+                  transfer_function="boltzmann_camb",
+                  matter_power_spectrum="halofit"
+              )
+            else:
+                self.cosmo_ccl = ccl.Cosmology(Omega_c =self.OmC, Omega_b = self.OmB, h = self.h, sigma8 = self.sigma8, n_s = self.nS, transfer_function="eisenstein_hu_nowiggles")
         
         elif self.powerspec_model == 'camb_mead2020' or self.powerspec_model == 'camb_mead2020_feedback':
             
@@ -781,6 +791,7 @@ class cosmology_numba:
                 Pk_out = np.log10(self.cosmo_camb.get_matter_power_interpolator(nonlinear=False, hubble_units=True, k_hunit=True).P(z_arr,k_arr))
                 self.P_camb_linear_interp = interpolate.RectBivariateSpline(z_arr , k_arr, Pk_out, kx=1, ky=1)
                 
+
         else:
             raise ValueError(f"{self.powerspec_model} not allowed as option for powerspectrum")
         
@@ -824,10 +835,16 @@ class cosmology_numba:
            or(self.OmB>self.baryon_dict['prior']['Omega_b'][1])):
             raise ValueError('Ob ='+str(self.OmB)+' out of range ['+str(self.baryon_dict['prior']['Omega_b'][0])+','+str(self.baryon_dict['prior']['Omega_b'][1])+']')
         
-        if((self.sigma8<self.baryon_dict['prior']['sigma8'][0])
-           or(self.sigma8>self.baryon_dict['prior']['sigma8'][1])):
-            raise ValueError('simga8 ='+str(self.sigma8)+' out of range ['+str(self.baryon_dict['prior']['sigma8'][0])+','+str(self.baryon_dict['prior']['sigma8'][1])+']')
-             
+        if self.sigma8<self.baryon_dict['prior']['sigma8'][0]:
+            print("Warning: sigma_8 is below the prior range for the BCM model. Will extrapolate using value at the lower limit.")
+            self.sigma8_baryons=self.baryon_dict['prior']['sigma8'][0]
+        elif self.sigma8>self.baryon_dict['prior']['sigma8'][1]:
+            print("Warning: sigma_8 is above the prior range for the BCM model. Will extrapolate using value at the upper limit.")
+            self.sigma8_baryons=self.baryon_dict['prior']['sigma8'][1]
+        else:
+            self.sigma8_baryons=self.sigma8
+
+
         for name in self.baryon_parameters.keys():
             if((self.baryon_parameters[name]<self.baryon_dict['prior'][name][0])
                or(self.baryon_parameters[name]>self.baryon_dict['prior'][name][1])):
@@ -888,7 +905,7 @@ class cosmology_numba:
         params['expfactor'] = ones* 1/(1+z)
         params['Omega_m'] = ones*self.OmM 
         params['Omega_b'] = ones*self.OmB
-        params['sigma8'] = ones*self.sigma8 
+        params['sigma8'] = ones*self.sigma8_baryons
         
         return params
     
@@ -931,7 +948,7 @@ class cosmology_numba:
         params['expfactor'] = ones* 1/(1+z)
         params['Omega_m'] = ones*self.OmM 
         params['Omega_b'] = ones*self.OmB
-        params['sigma8'] = ones*self.sigma8 
+        params['sigma8'] = ones*self.sigma8_baryons
         
         return params
     
@@ -1068,15 +1085,20 @@ class cosmology_numba:
                     pk = self.cosmo_camb.get_matter_power_interpolator(nonlinear=False, hubble_units=True, k_hunit=True).P(z,k)
                     
         else:
-            raise ValueError("Powerspectrum model is not set! Use either baccoemu or halofit")
+            raise ValueError("Powerspectrum model is not set! Use either 'baccoemu' or 'halofit'")
     
-        if(self.baryonify):
-            
-            powerspec_baryon_correction=np.zeros_like(k)
+
+        powerspec_baryon_correction=np.ones_like(k)
+
+        if self.baryonify:
             mask = (k>self.baryon_kmin)&(k<self.baryon_kmax)
             powerspec_baryon_correction[mask] = 1.0 
                 
             if self.powerspec_baryonification_type=='baccoemu_boost':
+
+                if self.powerspec_model!='baccoemu':
+                    raise ValueError("If you want to use the bacco baryonification you need to use the baccoemu powerspectrum model!")
+                
                 if not hasattr(self, 'baryon_parameters'):
                     raise ValueError("If you want to use the bacco baryonification you need to give the bacco baryon parameters! Use cosmo.baryonParams=baryonParams for this!")
                 
@@ -1110,7 +1132,8 @@ class cosmology_numba:
                     params = self.input_baryon_params(kvalues = k[mask], z=z, type='powerspec')
                     powerspec_baryon_correction[mask] = self.powerspectra_baryonification.rescaled_predictions_np(params).flatten() 
                 else:
-                    raise ValueError("You are requesting the emulator boost power spectrum at a's where the emulator is not defined. No baryon correction is applied.")
+                    powerspec_baryon_correction[mask] = np.ones_like(powerspec_baryon_correction[mask])
+                    #raise ValueError("You are requesting the emulator boost power spectrum at a's where the emulator is not defined. No baryon correction is applied.")
 
             elif self.powerspec_baryonification_type=='None':
                 pass
@@ -1118,9 +1141,7 @@ class cosmology_numba:
                 raise ValueError(f"{self.powerspec_baryonification_type} not implemented as baryonification for powerspectrum, use either user or Ps_nonlin_bary_bacco as powerspec_baryonification_type")
 
 
-            return pk*powerspec_baryon_correction
-        else:
-            return pk
+        return pk*powerspec_baryon_correction
     
 
 

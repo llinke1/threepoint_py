@@ -22,8 +22,9 @@ emulatorpath=os.path.abspath('emulators/') # Path to trained emulators
 
 baryon_dict = { # Dictionary with baryonification settings
         'files': {     # Files for emulators
-                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_bcm_emu_folded',
-                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_bcm_emu_folded'
+                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_ratio_bcm_emu_folded',
+                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_ratio_bcm_emu_folded',
+                'reduced_bispectrum_emulator_file': None
         },
         'prior': { # Training ranges of emulators
                 'k':[0.0001,20],
@@ -61,7 +62,7 @@ recompute = False
 def compute_xipm(para):
     print(para)
     
-    fname = Path(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/xipm/xipm_{int(para[8])}.npz')
+    fname = Path(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/xipm/xipm_fd_{int(para[8])}.npz')
     if((recompute)or(fname.exists()==False)):
         
         baryon_parameters = { # Parameters for the baryonification
@@ -126,7 +127,7 @@ if __name__ == "__main__":
     params = np.append(params.T,[np.arange(0,params.shape[0])],axis=0).T
 
     # Create a pool with the number of available CPU cores
-    with mp.Pool(processes=15) as pool:
+    with mp.Pool(processes=16) as pool:
         results = pool.map(compute_xipm, params)
         
     np.save('/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/xipm_models_nell256',results)

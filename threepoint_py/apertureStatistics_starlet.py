@@ -296,12 +296,18 @@ class apertureStatistics_starlet:
         self.Ntomos = self.limber.Ntomo
         self.z_points = z_points
 
-        if limber.AIA==None:
-            print("No AIA specified, computing for only cosmic shear")
-            self.calculateIA=False
+        print("Using intrinsic alignments:", limber.IA_model)
+        if limber.IA_model == "None":
+            print("No IA model specified, computing for only cosmic shear")
+        elif limber.IA_model == "NLA":
+            print("Using NLA IA model with A_IA = ", limber.AIA)
+        elif limber.IA_model == "NLA-z":
+            print("Using NLA-z IA model with A_IA = ", limber.AIA, "and B_IA = ", limber.BIA)
+        elif limber.IA_model == "NLA-M":
+            print("Using NLA-M IA model with A_IA = ", limber.AIA, "and beta = ", limber.beta)
         else:
-            print(f"Using A_IA={limber.AIA} and eta={limber.eta}")
-            self.calculateIA=True
+            raise ValueError("Invalid IA model specified. Choose from 'None', 'NLA', 'NLA-z', or 'NLA-M'.")
+        
         
         if precomputeBispectra:
             print("Starting precomputation of bispectra")
