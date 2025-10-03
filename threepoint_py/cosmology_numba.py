@@ -403,7 +403,6 @@ def lgr_(z, OmM, OmL, w, eps=1e-4):
 
     a=1./(1.+z)
     a0=1./1100.
-
     loga=np.log(a)
     loga0=np.log(a0)
 
@@ -639,9 +638,7 @@ class cosmology_numba:
         zbins=256,
         powerspec = 'halofit',
         powerspec_type = 'non_linear',
-        
-        non_linear_powerspectrum_fname = '',
-        
+        non_linear_powerspectrum_fname = '',     
         baryon_dict = None,
         baryon_parameters = None,
         baryonify = False,
@@ -687,19 +684,15 @@ class cosmology_numba:
         self.powerspec_model = powerspec
         self.powerspec_type = powerspec_type
         self.verbose=verbose
-
         if self.powerspec_model == None:
             warnings.warn("No powerspectrum model is set.")
         elif self.powerspec_model == 'baccoemu':
-            #self.emulator=baccoemu.Matter_powerspectrum()
             self.emulator = baccoemu.Matter_powerspectrum(nonlinear_emu_path=non_linear_powerspectrum_fname, nonlinear_emu_details='details.pickle')
         elif self.powerspec_model == 'halofit':
-            
             if wiggles==True:
                 self.cosmo_ccl = ccl.Cosmology(Omega_c =self.OmC, Omega_b = self.OmB, h = self.h, sigma8 = self.sigma8, n_s = self.nS)#, transfer_function="eisenstein_hu_nowiggles")
             else:
                 self.cosmo_ccl = ccl.Cosmology(Omega_c =self.OmC, Omega_b = self.OmB, h = self.h, sigma8 = self.sigma8, n_s = self.nS, transfer_function="eisenstein_hu_nowiggles")
-
         else:
             raise ValueError(f"{self.powerspec_model} not allowed as option for powerspectrum")
         

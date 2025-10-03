@@ -31,9 +31,7 @@ def integrand_En_helper(ell, pkappas, ell_values, W):
     float
         The result of the integrand computation.
     """
-    #pk = 10**custom_interpolate_1d(ell_values, pkappas, np.log10(ell))  
-    pk = custom_interpolate_1d(ell_values, pkappas, np.log10(ell))  
-    
+    pk = custom_interpolate_1d(ell_values, pkappas, np.log10(ell))      
     return ell * pk * W
 
 class cosebis:
@@ -386,8 +384,6 @@ class cosebis:
         pkappa_grid = self.limber.powerspectrum_projected(ell_values, tomo1, tomo2)
         
         
-        #pkappa_grid[np.where(pkappa_grid<=0)[0]] = np.min(pkappa_grid[np.where(pkappa_grid>0)[0]])/10
-        #pkappa_grid = np.log10(pkappa_grid)
         pkappa_grid[np.where(np.isnan(pkappa_grid))]=0.0
         pkappa_grid[np.where(np.isinf(pkappa_grid))]=0.0
 
