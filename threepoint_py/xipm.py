@@ -31,8 +31,35 @@ def integrand_xipm_helper(ell, pkappas, ell_values, J04):
     float
         The result of the integrand computation.
     """
-    pk = 10**custom_interpolate_1d(ell_values, pkappas, np.log10(ell))  
+
+    pk = custom_interpolate_1d(ell_values, pkappas, np.log10(ell))  
     return ell * pk * J04
+
+
+@njit
+def integrand_xipm_helper2(ell, ell_times_pkappas, ell_values, J04):
+    """
+    Helper function to compute the integrand for Xi_+-.
+
+    Parameters
+    ----------
+    ell : float
+        The ell value.
+    pkappas : numpy.ndarray
+        Precomputed power spectrum values.
+    ell_values : numpy.ndarray
+        Array of ell values.
+    J04 : float
+        The value of zeroth/fourth Bessel function function at ell times theta.
+
+    Returns
+    -------
+    float
+        The result of the integrand computation.
+    """
+
+    ell_pk = custom_interpolate_1d(ell_values, ell_times_pkappas, np.log10(ell))  
+    return ell_pk * J04
 
 class xipm:
     """
@@ -78,14 +105,15 @@ class xipm:
         """
 
         self.pkappas={}
+        self.ell_times_pkappas={}
 
         self.ell_values = np.logspace(np.log10(ell_min), np.log10(ell_max), nell)  # Logarithmically spaced
         
         for tomo1 in range(self.Ntomos):
             for tomo2 in tqdm(range(tomo1, self.Ntomos), desc=f"preparing tomo {tomo1}"):
                 combi=f"{tomo1}-{tomo2}"
-
                 self.pkappas[combi]=self.precompute_pkappa(self.ell_values, tomo1, tomo2)
+                self.ell_times_pkappas[combi]=self.ell_values*self.pkappas[combi]
 
 
         self.ell_values = np.log10(self.ell_values)
@@ -112,16 +140,10 @@ class xipm:
         # Compute bkappa values on the grid
         pkappa_grid = self.limber.powerspectrum_projected(ell_values, tomo1, tomo2)
         
-        
-        pkappa_grid[np.where(pkappa_grid<=0)[0]] = np.min(pkappa_grid[np.where(pkappa_grid>0)[0]])/10
-        pkappa_grid = np.log10(pkappa_grid)
-        pkappa_grid[np.where(np.isnan(pkappa_grid))]=0.0
-        pkappa_grid[np.where(np.isinf(pkappa_grid))]=0.0
-
         return pkappa_grid
 
 
-    def integrand_xiplus(self, ell, theta, order, tomo1, tomo2):
+    def integrand_xipm(self, ell, theta, order, tomo1, tomo2):
         """
         Computes the integrand for the En COSEBI moment.
 
@@ -145,7 +167,7 @@ class xipm:
         
         j04 = jv(order, ell * theta)
         
-        return integrand_xipm_helper(ell, self.pkappas[combi], self.ell_values, j04)
+        return integrand_xipm_helper2(ell, self.ell_times_pkappas[combi], self.ell_values, j04)
 
 
     def xiplus(self, theta, nell, tomo1, tomo2):
@@ -170,7 +192,7 @@ class xipm:
         """
             # Set up the integration range and points for Simpson's rule
         ell_values = np.geomspace(10**np.min(self.ell_values), 10**np.max(self.ell_values), nell)  # 1000 points for accuracy
-        integrand_values = [self.integrand_xiplus(ell, theta, 0, tomo1, tomo2) for ell in ell_values]
+        integrand_values = [self.integrand_xipm(ell, theta, 0, tomo1, tomo2) for ell in ell_values]
         
         # Perform integration using Simpson's rule
         result = integrate.simpson(integrand_values, x=ell_values)
@@ -200,7 +222,7 @@ class xipm:
         """
             # Set up the integration range and points for Simpson's rule
         ell_values = np.geomspace(10**np.min(self.ell_values), 10**np.max(self.ell_values), nell)  # 1000 points for accuracy
-        integrand_values = [self.integrand_xiplus(ell, theta, 4, tomo1, tomo2) for ell in ell_values]
+        integrand_values = [self.integrand_xipm(ell, theta, 4, tomo1, tomo2) for ell in ell_values]
         
         # Perform integration using Simpson's rule
         result = integrate.simpson(integrand_values, x=ell_values)
