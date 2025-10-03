@@ -1257,4 +1257,3 @@ class limber:
     #     result = prefactor*(self.cosmo.powerspec(ell_over_f_K, z))
     #     return result
     
-
