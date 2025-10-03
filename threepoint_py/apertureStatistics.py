@@ -162,12 +162,17 @@ class apertureStatistics:
         self.Ntomos = self.limber.Ntomo
         self.z_points = z_points
 
-        if limber.AIA==None:
-            print("No AIA specified, computing for only cosmic shear")
-            self.calculateIA=False
+        print("Using intrinsic alignments:", limber.IA_model)
+        if limber.IA_model == "None":
+            print("No IA model specified, computing for only cosmic shear")
+        elif limber.IA_model == "NLA":
+            print("Using NLA IA model with A_IA = ", limber.AIA)
+        elif limber.IA_model == "NLA-z":
+            print("Using NLA-z IA model with A_IA = ", limber.AIA, "and B_IA = ", limber.BIA)
+        elif limber.IA_model == "NLA-M":
+            print("Using NLA-M IA model with A_IA = ", limber.AIA, "and beta = ", limber.beta)
         else:
-            print(f"Using A_IA={limber.AIA} and eta={limber.eta}")
-            self.calculateIA=True
+            raise ValueError("Invalid IA model specified. Choose from 'None', 'NLA', 'NLA-z', or 'NLA-M'.")
         
         if precomputeBispectra:
             print("Starting precomputation of bispectra")
@@ -318,11 +323,11 @@ class apertureStatistics:
             return self.integrand_Map3(ell1, ell2, phi, theta1, theta2, theta3, tomo1, tomo2, tomo3)
         
         # Integration options
-        opts = {'epsrel': Map3_epsrel, 'limit': 15}
+        opts = {'epsrel': Map3_epsrel, 'epsabs': 1e-12, 'limit': 20}
 
         # Perform the integration
-        result, error = integrate.nquad(integrand_wrapper, [ell1_limits, ell2_limits, phi_limits], opts=opts, full_output = False)
-        
+        result, error, info = integrate.nquad(integrand_wrapper, [ell1_limits, ell2_limits, phi_limits], opts=opts, full_output = True)
+
         # Prefactor
         prefactor = 1. / 8 / np.pi**3
 

@@ -22,8 +22,9 @@ emulatorpath=os.path.abspath('emulators/') # Path to trained emulators
 
 baryon_dict = { # Dictionary with baryonification settings
         'files': {     # Files for emulators
-                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_bcm_emu_folded',
-                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_bcm_emu_folded'
+                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_ratio_bcm_emu_folded',
+                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_ratio_bcm_emu_folded',
+                'reduced_bispectrum_emulator_file': None
         },
         'prior': { # Training ranges of emulators
                 'k':[0.0001,20],
@@ -108,13 +109,13 @@ if __name__ == "__main__":
 
     # List of inputs
     
-    params = np.load('/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/params_4_plotting.npy', allow_pickle=True)[:1]
+    params = np.load('/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/params_4_plotting.npy', allow_pickle=True)
 
     # Create a pool with the number of available CPU cores
-    with mp.Pool(processes=10) as pool:
+    with mp.Pool(processes=16) as pool:
         results = pool.map(compute_Map2, params)
         
 
     
-    # np.save('/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map2_4_plotting',results)
+    np.save('/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map2_4_plotting',results)
     

@@ -31,7 +31,7 @@ def integrand_En_helper(ell, pkappas, ell_values, W):
     float
         The result of the integrand computation.
     """
-    pk = 10**custom_interpolate_1d(ell_values, pkappas, np.log10(ell))  
+    pk = custom_interpolate_1d(ell_values, pkappas, np.log10(ell))      
     return ell * pk * W
 
 class cosebis:
@@ -90,7 +90,8 @@ class cosebis:
             raise NotImplementedError("Only log cosebis are implemented. Change cosebitype to 'log'")
 
         if os.path.exists(fileWs):
-            print(f"Loading Ws from {fileWs}")
+            if self.verbose:
+                print(f"Loading Ws from {fileWs}")
             self.loadWs(fileWs)
         else:
             if self.verbose:
@@ -352,7 +353,7 @@ class cosebis:
         self.ell_values = np.logspace(np.log10(ell_min), np.log10(ell_max), nell)  # Logarithmically spaced
         
         for tomo1 in range(self.Ntomos):
-            for tomo2 in tqdm(range(tomo1, self.Ntomos), desc=f"preparing tomo {tomo1}"):
+            for tomo2 in tqdm(range(tomo1, self.Ntomos), desc=f"preparing tomo {tomo1}", disable=not self.verbose):
                 combi=f"{tomo1}-{tomo2}"
 
                 self.pkappas[combi]=self.precompute_pkappa(self.ell_values, tomo1, tomo2)
@@ -383,8 +384,6 @@ class cosebis:
         pkappa_grid = self.limber.powerspectrum_projected(ell_values, tomo1, tomo2)
         
         
-        pkappa_grid[np.where(pkappa_grid<=0)[0]] = np.min(pkappa_grid[np.where(pkappa_grid>0)[0]])/10
-        pkappa_grid = np.log10(pkappa_grid)
         pkappa_grid[np.where(np.isnan(pkappa_grid))]=0.0
         pkappa_grid[np.where(np.isinf(pkappa_grid))]=0.0
 

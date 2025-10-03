@@ -22,8 +22,9 @@ emulatorpath=os.path.abspath('emulators/') # Path to trained emulators
 
 baryon_dict = { # Dictionary with baryonification settings
         'files': {     # Files for emulators
-                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_bcm_emu_folded',
-                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_bcm_emu_folded'
+                'powerspectrum_emulator_file':f'{emulatorpath}/powerspectra_ratio_bcm_emu_folded',
+                'bispectrum_emulator_file':f'{emulatorpath}/bispectra_ratio_bcm_emu_folded',
+                'reduced_bispectrum_emulator_file': None
         },
         'prior': { # Training ranges of emulators
                 'k':[0.0001,20],
@@ -60,7 +61,7 @@ recompute = False
 def compute_Map2(para):
     print(para)
     
-    fname = Path(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map2/Map2_DMO_{int(para[8])}.npy')
+    fname = Path(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map2/Map2_fd_{int(para[8])}.npy')
     if((recompute)or(fname.exists()==False)):
         
         baryon_parameters = { # Parameters for the baryonification
@@ -86,7 +87,7 @@ def compute_Map2(para):
 
             
         
-        cosmo.baryonify=False
+        cosmo.baryonify=True
         cosmo.powerspec_baryonification_type = 'user' # Set Bacco boost
         lim_noBaryons=threepoint_py.limber(cosmo, nzs)
         
@@ -100,9 +101,9 @@ def compute_Map2(para):
                 Map2.append(apStat_noBaryons.Map2(theta, tomo1=0, tomo2=0))
         Map2 = np.array(Map2)
 
-        np.save(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map2/Map2_DMO_{int(para[8])}',Map2)
+        np.save(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map2/Map2_{int(para[8])}',Map2)
     else:
-        Map2 = np.load(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map2/Map2_DMO_{int(para[8])}.npy')
+        Map2 = np.load(f'/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map2/Map2_{int(para[8])}.npy')
         
     return Map2
 
@@ -119,10 +120,10 @@ if __name__ == "__main__":
     params = np.append(params.T,[np.arange(0,params.shape[0])],axis=0).T
 
     # Create a pool with the number of available CPU cores
-    with mp.Pool(processes=15) as pool:
+    with mp.Pool(processes=16) as pool:
         results = pool.map(compute_Map2, params)
         
     
-    np.save('/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map2_DMO_models_nell256',results)
+    np.save('/Users/pierreburger/Library/CloudStorage/Dropbox/postdoc_Waterloo/Flamingo/outputs/Map2_models_nell256',results)
     
 
