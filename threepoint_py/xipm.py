@@ -10,32 +10,6 @@ from scipy.special import jv
 from .utility import *
 from .constants import *
 
-# OLD Version interpolating in p, not ell*p
-# @njit
-# def integrand_xipm_helper(ell, pkappas, ell_values, J04):
-#     """
-#     Helper function to compute the integrand for Xi_+-.
-
-#     Parameters
-#     ----------
-#     ell : float
-#         The ell value.
-#     pkappas : numpy.ndarray
-#         Precomputed power spectrum values.
-#     ell_values : numpy.ndarray
-#         Array of ell values.
-#     J04 : float
-#         The value of zeroth/fourth Bessel function function at ell times theta.
-
-#     Returns
-#     -------
-#     float
-#         The result of the integrand computation.
-#     """
-
-#     pk = custom_interpolate_1d(ell_values, pkappas, np.log10(ell))  
-#     return ell * pk * J04
-
 
 @njit
 def integrand_xipm_helper(ell, ell_times_pkappas, ell_values, J04):

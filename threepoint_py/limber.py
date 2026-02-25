@@ -99,57 +99,11 @@ class limber:
             self.beta=beta
 
     def redshiftScaling_AIA(self, z, zp=0.3):
-        return 1+self.BIA*(1+z)/(1+zp)
+        return 1+self.BIA/self.AIA*((1+zp)/(1+z)-1)
 
     def massScaling_AIA(self, fr=0, Mh=0, beta=1, Mp=10**13.5):
         return fr*(Mh/Mp)**beta
 
-    # def calculatePs(self, nzs, deltaZs):
-    #     """
-    #     Normalizes and interpolates the redshift distributions for each 
-    #     tomographic bin.
-
-    #     Parameters:
-    #     ----------
-    #     nzs : array
-    #         2D array of redshift values and distributions for each tomographic 
-    #         bin. Should be of form [[zlow1, zhigh1, n1], [zlow2, zhigh2, n2], ...]
-    #     deltaZs : array
-    #         Array of shifts of mean of redshift distribution
-
-    #     Returns:
-    #     -------
-    #     ps : list of function
-    #         List of functions for p(z) in each tomographic bin (Stepwise!).
-    #     """
-    #     ps=[]
-
-    #     for i in range(self.Ntomo):
-
-    #         # Shift the n(z) back to "true" values
-    #         zlow=nzs[i][0]-deltaZs[i]
-    #         zhigh=nzs[i][1]-deltaZs[i]
-    #         nz=nzs[i][2]
-
-    #         if np.max(zhigh)>self.zmax:
-    #             raise ValueError("The maximal redshift of the provided n(z) is larger than the z_max you set for the redshift integrations. \
-    #                              Adjust the z_max parameter of the cosmology object.")
-    #         dzs=zhigh-zlow
-
-    #         norm=np.sum(nz*dzs)
-    #         nz_=nz/norm
-
-    #         # Define function capturing current values
-    #         def p(z, nz=nz_, zlow=zlow, zhigh=zhigh):
-    #             mask = (zlow <= z) & (z < zhigh)  # Excludes z == zhigh
-    #             values = nz[mask]
-    #             if values.size>0:
-    #                 return values[0]
-    #             else:
-    #                 return 0
-            
-    #         ps.append(np.vectorize(p))
-    #     return ps
 
     from scipy.interpolate import interp1d
 
@@ -183,56 +137,6 @@ class limber:
         return ps
     
 
-    # def calculateGs(self, nzs, deltaZs):
-    #     """
-    #     Computes the lensing efficiency functions for each tomographic bin.
-        
-    #     Warning:
-    #     -------
-    #     Requires self.ps to be calculated. 
-
-    #     Returns:
-    #     -------
-    #     gs : list of function
-    #         List of interpolating functions for g(z) in each tomographic bin.
-    #     """
-
-    #     if not hasattr(self, 'ps'):
-    #         raise AttributeError("Cannot compute Gs because Ps have not yet been computed. Call calculatePs first!")
-
-    #     gs=[]
-
-    #     for i in range(self.Ntomo):
-    #         zlow=nzs[i][0]
-    #         zhigh=nzs[i][1]
-    #         zmid=0.5*(zhigh+zlow)
-    #         dzs=zhigh-zlow
-
-
-    #         f_K_array=self.cosmo.fk(zmid)
-
-    #         N=len(zlow)
-    #         g_array=np.zeros(N)
-    #         for j in range(N):
-    #             for k in range(j, N):
-    #                 g_array[j]+=dzs[k]*self.ps[i](zmid[k])*(1-f_K_array[j]/f_K_array[k])
-            
-    #         def g(z, g_array=g_array, zlow=zlow, zhigh=zhigh):
-    #             mask = (zlow <= z) & (z < zhigh)  # Excludes z == zhigh
-    #             values = g_array[mask]
-    #             if values.size>0:
-    #                 return values[0]
-    #             elif z>=np.max(zhigh): # If lens redshift is behind source n(z), g is zero
-    #                 return 0
-    #             elif z<np.min(zlow): # If lens redshift is smaller than smallest source redshift, assign value of smallest source redshift
-    #                 return g(np.min(zlow))
-    #             else:
-    #                 print(z)
-    #                 raise ValueError("You are requesting the g(z) at z values outside of the provided ones.")
-
-    #         gs.append(np.vectorize(g))
-
-    #     return gs
 
 
     def calculateGs(self, nzs, deltaZs):
@@ -857,7 +761,7 @@ class limber:
         integrand = self.integrand_projected(z_values, ell1, ell2, ell3, tomo1, tomo2, tomo3)
  
         
-        return np.sum(integrand, axis=0)*dz #integrate.simpson(y=integrand, x=z_values, dx=dz)
+        return integrate.simpson(y=integrand, x=z_values, dx=dz)
 
 
     def prefactor_pgg(self, z, ell, tomo1, tomo2):
