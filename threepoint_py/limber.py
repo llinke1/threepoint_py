@@ -278,7 +278,7 @@ class limber:
         """
         prefactor=self.prefactor_bgii(z, ell1, ell2, ell3, tomo1, tomo2, tomo3)
 
-        f_K=self.cosmo.fz(z)
+        f_K=self.cosmo.fk(z)
 
         bispec=self.cosmo.bispec(ell1/f_K, ell2/f_K, ell3/f_K, z)
 
