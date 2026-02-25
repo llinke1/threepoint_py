@@ -97,7 +97,7 @@ class limber:
             self.beta=beta
 
     def redshiftScaling_AIA(self, z, zp=0.3):
-        return 1+self.BIA*(1+z)/(1+zp)
+        return 1+self.BIA/self.AIA*((1+zp)/(1+z)-1)
 
     def massScaling_AIA(self, fr=0, Mh=0, beta=1, Mp=10**13.5):
         return fr*(Mh/Mp)**beta
