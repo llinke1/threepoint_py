@@ -1,7 +1,7 @@
 import numpy as np
 import os
 from scipy import interpolate
-from scipy.special import j0, jn_zeros
+from scipy.special import j0, jn_zeros, jv
 from scipy.special import roots_legendre
 from scipy import integrate
 from tqdm import tqdm  # For progress bars
@@ -30,7 +30,7 @@ class cosebis_z_dependent:
         Type of COSEBIs to compute (only "log" is currently implemented).
     fileWs : str, optional
         Path to file storing precomputed Ws (filter functions).
-    fileTs : str, optional
+    fileTplus : str, optional
         Path to file storing precomputed Ts (Polynomial functions).
     folderRootsNorms : str, optional
         Folder containing roots and norms for T function calculations.
@@ -40,7 +40,7 @@ class cosebis_z_dependent:
     def __init__(self, thMin: float, thMax: float, nMax: int, 
                  cosmo: object,
                  cosebitype="log",
-                 fileWs="None", fileTs="None", 
+                 fileWs="None", fileTplus="None", fileTminus="None",
                  folderRootsNorms="None", verbose=True,
                  nell = 256, ell_min = 1, ell_max = 20000):
         
@@ -66,25 +66,40 @@ class cosebis_z_dependent:
         if self.cosebitype!="log":
             raise NotImplementedError("Only log cosebis are implemented. Change cosebitype to 'log'")
 
+
+        if os.path.exists(fileTplus):
+            if self.verbose:
+                print(f"Loading Ts from {fileTplus}")
+                self.loadTplus(fileTplus)
+        else:
+            if self.verbose:
+                print(f"File for Ts {fileTplus} does not exist. Will calculate Ts.")
+    
+            if (not os.path.exists(folderRootsNorms)):
+                raise FileNotFoundError(f"Could not find folder {folderRootsNorms} for T roots and norms. Please provide this folder!")
+                
+            self.calculateTplus(folderRootsNorms, filenameTs=fileTplus)
+
+        if os.path.exists(fileTminus):
+            if self.verbose:
+                print(f"Loading Ts from {fileTminus}")
+                self.loadTminus(fileTminus)
+        else:
+            if self.verbose:
+                print(f"File for Ts {fileTminus} does not exist. Will calculate Ts.")
+            
+            self.calculateTminus(folderRootsNorms, filenameTs=fileTminus)
+
+
+
         if os.path.exists(fileWs):
-            print(f"Loading Ws from {fileWs}")
+            if self.verbose:
+                print(f"Loading Ws from {fileWs}")
             self.loadWs(fileWs)
         else:
             if self.verbose:
                 print(f"File for Ws {fileWs} does not exist. Will calculate Ws.")
 
-            if os.path.exists(fileTs):
-                if self.verbose:
-                    print(f"Loading Ts from {fileTs}")
-                self.loadTs(fileTs)
-            else:
-                if self.verbose:
-                    print(f"File for Ts {fileTs} does not exist. Will calculate Ts.")
-    
-                if (not os.path.exists(folderRootsNorms)):
-                    raise FileNotFoundError(f"Could not find folder {folderRootsNorms} for T roots and norms. Please provide this folder!")
-                
-                self.calculateTs(folderRootsNorms, filenameTs=fileTs)
     
                 if self.verbose:
                     print("Finished calculating Ts")
@@ -122,9 +137,9 @@ class cosebis_z_dependent:
         self.Troots=readTableFile(fn_roots)
 
 
-    def calculateTs(self, folderRootsNorms, filenameTs="None"):
+    def calculateTplus(self, folderRootsNorms, filenameTs="None"):
         """
-        Calculates T functions based on roots and norms and saves them if needed.
+        Calculates T+ functions based on roots and norms and saves them if needed.
 
         Parameters
         ----------
@@ -137,11 +152,11 @@ class cosebis_z_dependent:
 
         thetas_rad=np.geomspace(self.thMinRad, self.thMaxRad, 10000, dtype=np.longdouble)
         zs=np.log(thetas_rad/self.thMinRad)
-        self.Ts={}
+        self.Tplus={}
 
         for n in range(1, self.nMax):
             if self.verbose:
-                print(f"Calculating T_{n}")
+                print(f"Calculating T_+{n}")
 
             roots=self.Troots[n]
             norm=self.Tnorms[n]
@@ -151,28 +166,28 @@ class cosebis_z_dependent:
                 t*=(zs-roots[i])
             
 
-            self.Ts[n]  = interpolate.interp1d(x=thetas_rad,y=t,kind='linear')
+            self.Tplus[n]  = interpolate.interp1d(x=thetas_rad,y=t,kind='linear')
             
 
         if filenameTs!="None":
             if self.verbose:
-                print(f"Saving Ts to {filenameTs}")
-            self.saveTs(filenameTs)
+                print(f"Saving T+s to {filenameTs}")
+            self.saveTplus(filenameTs)
 
 
 
-    def saveTs(self, filenameTs):
+    def saveTplus(self, filenameTs):
         """
-        Saves the T function splines to a specified file.
+        Saves the T+ function splines to a specified file.
 
         Parameters
         ----------
         filenameTs : str
-            Path to save the T splines.
+            Path to save the T+ splines.
         """
-        save_splines(self.Ts, filenameTs)
+        save_splines(self.Tplus, filenameTs)
 
-    def loadTs(self, filenameTs):
+    def loadTplus(self, filenameTs):
         """
         Loads T function splines from a specified file.
 
@@ -181,7 +196,71 @@ class cosebis_z_dependent:
         filenameTs : str
             Path to load the T splines.
         """
-        self.Ts=load_splines(filenameTs)
+        self.Tplus=load_splines(filenameTs)
+
+    def calculateTminus(self, folderRootsNorms, filenameTs="None"):
+        self.readTRootsNorms(folderRootsNorms)
+
+        thetas_rad=np.geomspace(self.thMinRad, self.thMaxRad, 10000, dtype=np.longdouble)
+
+        self.Tminus={}
+
+        for n in range(1, self.nMax):
+            if self.verbose:
+                print(f"Calculating T_-{n}")
+            
+            ts=np.zeros_like(thetas_rad)
+            for i, th in enumerate(thetas_rad):
+                ts[i] = self.calculateSingleTminus(th, n)
+            
+            self.Tminus[n]=interpolate.interp1d(x=thetas_rad,
+                                                y=ts,
+                                                kind='linear')
+
+        if filenameTs!="None":
+            if self.verbose:
+                print(f"Saving Tminus to {filenameTs}")
+            self.saveTminus(filenameTs)
+
+    def calculateSingleTminus(self, th, n, n_intervals=100):
+
+        def integrate_interval(x0, x1, th, T_spline,
+                            n_points=n_intervals//10):
+            xi, wi=roots_legendre(n_points)
+
+            u_i = 0.5 * (x1-x0)*xi + 0.5*(x1+x0)
+            u_i_th_2=(u_i/th)**2
+            T=T_spline(u_i)
+
+            integrand=u_i*T*(1-3*u_i_th_2)
+            integral=np.sum(wi*integrand*(x1-x0))    
+            return integral
+
+        zeros = self.thMinRad*np.exp(self.Troots[n])
+        # Only keep zeros within integration range
+        zeros = zeros[(zeros>self.thMinRad) & (zeros<th)]
+
+        integral=0.0
+        current_thMin=self.thMinRad
+        for zero in zeros:
+            integral+=integrate_interval(current_thMin, zero, th, self.Tplus[n])
+            current_thMin=zero
+        integral+=integrate_interval(current_thMin, th, th, self.Tplus[n])
+
+        result=self.Tplus[n](th)+2*integral/th**2
+        return result
+
+    def saveTminus(self, filenameTs):
+        """
+        Saves the T- function splines to a specified file
+
+        Args:
+            filenameTs (str): Path to save the T- splines
+        """
+        save_splines(self.Tminus, filenameTs)
+
+    def loadTminus(self, filenameTs):
+        self.Tminus=load_splines(filenameTs)
 
 
 
@@ -205,7 +284,8 @@ class cosebis_z_dependent:
         """
 
         # Step 1: Define the integration function for a single interval
-        def integrate_interval(x0, x1, ell, T_spline, n_points=n_intervals//10):
+        def integrate_interval(x0, x1, ell, T_spline, 
+                               n_points=n_intervals//10):
             """
             Integrate over a single interval [x0, x1] using Gaussian quadrature.
             """
@@ -226,7 +306,7 @@ class cosebis_z_dependent:
             # Use a single Gaussian quadrature over the entire range [a, b]
             xi, wi = roots_legendre(n_intervals)
             theta_i = 0.5 * (self.thMaxRad - self.thMinRad) * xi + 0.5 * (self.thMaxRad + self.thMinRad)
-            integral = np.sum(wi * self.Ts[n](theta_i) * j0(ell * theta_i) * theta_i) * 0.5 * (self.thMaxRad - self.thMinRad)
+            integral = np.sum(wi * self.Tplus[n](theta_i) * j0(ell * theta_i) * theta_i) * 0.5 * (self.thMaxRad - self.thMinRad)
             return integral
         # Step 3: Handle the large-ell case with piecewise integration
         else:
@@ -241,9 +321,9 @@ class cosebis_z_dependent:
             integral = 0.0
             current_thMin = self.thMinRad
             for zero in j0_zeros:
-                integral += integrate_interval(current_thMin, zero, ell, self.Ts[n])
+                integral += integrate_interval(current_thMin, zero, ell, self.Tplus[n])
                 current_thMin = zero
-            integral += integrate_interval(current_thMin, self.thMaxRad, ell, self.Ts[n])  # Final segment
+            integral += integrate_interval(current_thMin, self.thMaxRad, ell, self.Tplus[n])  # Final segment
             
             return integral
 
@@ -327,6 +407,47 @@ class cosebis_z_dependent:
         P=self.cosmo.powerspec(ell/chi, z)
         return ell*P*self.Ws[n](ell)
 
+    def integrand_XiMinus(self, ell, theta, z, chi):
+        P=self.cosmo.powerspec(ell/chi, z)
+        return ell*P*jv(4, ell*theta)
+
+    def xiMinus(self, theta, z, chi):
+        ell_values=np.linspace(1, 1000, 1000)
+        integrand_values = [self.integrand_XiMinus(ell, theta, z, chi) for ell in ell_values]
+        # Perform integration using Simpson's rule
+        result = integrate.simpson(integrand_values, x=ell_values)
+        return result/(2*np.pi)
+
+    def integrand_XiPlus(self, ell, theta, z, chi):
+        P=self.cosmo.powerspec(ell/chi, z)
+        return ell*P*j0(ell*theta)
+    
+
+    def xiPlus(self, theta, z, chi):
+        """
+        Computes the xi+ function for a given theta and redshift.
+
+        Parameters
+        ----------
+        theta : float
+            Angular scale in radians.
+        z : float
+            Redshift.
+
+        Returns
+        -------
+        float
+            Value of the xi+ function.
+        """
+        
+        # Set up the integration range and points for Simpson's rule
+        ell_values = np.geomspace(self.ellMin, self.ellMax, 5000)
+        #ell_values=np.linspace(1, 1000, 1000)
+        integrand_values = [self.integrand_XiPlus(ell, theta, z, chi) for ell in ell_values]
+        # Perform integration using Simpson's rule
+        result = integrate.simpson(integrand_values, x=ell_values)
+        return result/(2*np.pi)
+        
 
     def En(self, n, z):
         """
