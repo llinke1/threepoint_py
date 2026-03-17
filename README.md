@@ -1,4 +1,5 @@
 # threepoint_py
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19072610.svg)](https://doi.org/10.5281/zenodo.19072610)
 
 This code contains a python implementation of the bihalofit bispectrum model (Takahashi+ 2012). It is based on the code https://github.com/sheydenreich/threepoint by Sven Heydenreich and collaborators.
 
@@ -27,3 +28,20 @@ Next developments will be:
 Contributors:
 Laila Linke (laila.linke@uibk.ac.at),
 Pierre Burger (pierre.burger@uwaterloo.ca)
+
+
+## Attribution
+
+The code is distributed with a GNU GPL 3.0 license, which allows you to do pretty much all you want with it, provided any resulting codes are distributed with the same license. 
+However, if you use the code in a publication, please cite it using:
+```
+@software{laila_linke_2026_19072610,
+  author       = {Laila Linke},
+  title        = {llinke1/threepoint_py: First release},
+  month        = mar,
+  year         = 2026,
+  publisher    = {Zenodo},
+  version      = {v1.0.0},
+  doi          = {10.5281/zenodo.19072610},
+  url          = {https://doi.org/10.5281/zenodo.19072610}
+}
