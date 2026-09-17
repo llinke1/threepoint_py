@@ -93,10 +93,12 @@ class limber:
 
         if IA_model=="NLA-z":
             self.BIA=B_IA
+
         elif IA_model=="NLA-M":
             self.frs=frs
             self.Mhs=Mhs
             self.beta=beta
+
 
     def redshiftScaling_AIA(self, z, zp=0.3):
         return 1+self.BIA/self.AIA*((1+zp)/(1+z)-1)
@@ -135,9 +137,6 @@ class limber:
             ps.append(p_interp)
 
         return ps
-    
-
-
 
     def calculateGs(self, nzs, deltaZs):
         """
@@ -227,7 +226,6 @@ class limber:
 
         return prefactor*bispec
 
-            
 
     def integrand_bgii(self, z, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         """
@@ -284,10 +282,6 @@ class limber:
         return prefactor*bispec
 
     
-    
-    
-    
-
     def bkappa(self, ell1, ell2, ell3, tomo1, tomo2, tomo3):
         """
         Integrates the convergence bispectrum b_kappa over redshift.
@@ -528,7 +522,7 @@ class limber:
                 
         if (tomo1 >= self.Ntomo) or (tomo2 >= self.Ntomo) or (tomo3>=self.Ntomo):
             raise ValueError(f"Only {self.Ntomo} bins defined! Check which tomo bins you want!")
-
+         
         g1=self.gs[tomo1](z)
         g2=self.gs[tomo2](z)
         p3=self.ps[tomo3](z)
@@ -551,6 +545,8 @@ class limber:
             massScaling=self.massScaling_AIA(self.frs[tomo3], self.Mhs[tomo3], self.beta)
             fIA*=massScaling
 
+        if self.IA_model == 'EFT':
+            fIA = C1*rho/D
 
         prefactor=pre1*pre2*pre3/f_K*fIA
         prefactor[mask] = 0

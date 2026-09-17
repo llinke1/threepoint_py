@@ -2,7 +2,7 @@ import numpy as np
 from scipy.interpolate import interp1d
 import scipy.integrate as integrate
 from .cosmopower_NN import cosmopower_NN 
-
+import pyccl as ccl
 
 from .constants import *
 
@@ -29,6 +29,10 @@ class cosmology:
         w=-1,
         OmL=0.7,
         A_IA=0,
+        bk = 0,
+        bkk = 0,
+        bdk = 0,
+        bt = 0,
         zmin=0,
         zmax=3,
         zbins=256,
@@ -45,6 +49,10 @@ class cosmology:
         self.OmL = OmL
         self.OmM = OmB + OmC
         self.A_IA = A_IA
+        self.bk = bk
+        self.bkk = bkk
+        self.bdk = bdk
+        self.bt = bt
         
         self.baryon_dict = baryon_dict
 
@@ -61,10 +69,38 @@ class cosmology:
         if baryonify & (baryon_dict==None):
             raise ValueError("Cannot do baryonification, because baryon_dict was not given!")
 
-
-
         self.precomputations(zmin, zmax, zbins)
 
+    def bispectrum_bigg_noz(self, p1, p2, p3):
+
+        # this is a bit convoluted, should move to cosmo module...
+        pk1 = ccl.linear_matter_power(self.cosmo.cosmo_ccl, p1*self.cosmo.h, 1/(1+z))*(self.cosmo.h**3)
+        pk2 = ccl.linear_matter_power(self.cosmo.cosmo_ccl, p2*self.cosmo.h, 1/(1+z))*(self.cosmo.h**3)
+        pk3 = ccl.linear_matter_power(self.cosmo.cosmo_ccl, p3*self.cosmo.h, 1/(1+z))*(self.cosmo.h**3)
+
+        # the angles between the momenta, follows from triangle condition
+        mu12 =  (p3**2 - p1**2 - p2**2) / (2 * p1 * p2)
+        mu13 =  (p2**2 - p1**2 - p3**2) / (2 * p1 * p3)
+        mu23 =  (p1**2 - p3**2 - p2**2) / (2 * p3 * p2)
+
+        # basis is in principle arbitrary, but 'TATT' basis most standard, so let's do some basis transformation (see Bakx 2023)
+        # To do: simply obtain the eqs in tatt basis + simplify
+        b1g = self.bk
+        b21 = self.bdk + 1/3*self.bkk
+        b22 = self.bdk - 2/3*self.bkk - 8/7 * self.bt 
+        b23 = self.bdk - 2/3*self.bkk
+        c21g = 7/20*(b22 - b23)
+        c22g = b21 - 7/20*b22 -13/20*b23
+        c23g = b23
+
+        # the bispectra in b1g, c21g, c22g, c23g basis (see https://arxiv.org/abs/2504.10009)
+        # all in Limber, e.g. mu_i = 0 and xi = pi/2: triangles in plane of the sky
+
+        # all in all
+        bispec = 2*(-0.5*(((-1 + mu12**2)*p2**2 + (p1 + mu12*p2)**2)*(((c23g*(1 - mu12**2))/2. + c21g*(-0.5*(mu12*(1 - mu12**2)*p2)/p1 + ((1 - mu12**2)*p2**2*(0.7142857142857143 + (2*mu12**2)/7. + (mu12*(p1/p2 + p2/p1))/2.))/p3**2) + (b1g*(1 - mu12**2)*p2**2*(0.7142857142857143 + (2*mu12**2)/7. + (mu12*(p1/p2 + p2/p1))/2.))/p3**2)*pk1*pk2 + b1g*(-0.3333333333333333 + ((1 - mu12**2)*p2**2)/p3**2)*(0.7142857142857143 + (2*mu13**2)/7. + (mu13*(p1/p3 + p3/p1))/2.)*pk1*pk3 + b1g*(-0.3333333333333333 + ((1 - mu12**2)*p2**2)/p3**2)*(0.7142857142857143 + (2*mu23**2)/7. + (mu23*(p2/p3 + p3/p2))/2.)*pk2*pk3))/p3**2 + (((-1 + mu12**2)*p2**2 + (p1 + mu12*p2)**2)*((c22g*mu12**2 + (c23g*(1 + mu12**2))/2. + c21g*(-0.5*(mu12*(p1/p2 + (mu12**2*p2)/p1)) + ((p1 + mu12*p2)**2*(0.7142857142857143 + (2*mu12**2)/7. + (mu12*(p1/p2 + p2/p1))/2.))/p3**2) + (b1g*(p1 + mu12*p2)**2*(0.7142857142857143 + (2*mu12**2)/7. + (mu12*(p1/p2 + p2/p1))/2.))/p3**2)*pk1*pk2 + b1g*(-0.3333333333333333 + (p1 + mu12*p2)**2/p3**2)*(0.7142857142857143 + (2*mu13**2)/7. + (mu13*(p1/p3 + p3/p1))/2.)*pk1*pk3 + b1g*(-0.3333333333333333 + (p1 + mu12*p2)**2/p3**2)*(0.7142857142857143 + (2*mu23**2)/7. + (mu23*(p2/p3 + p3/p2))/2.)*pk2*pk3))/(2.*p3**2) + (2*np.sqrt(1 - mu12**2)*p2*(p1 + mu12*p2)*(((c22g*mu12*np.sqrt(1 - mu12**2))/2. + (c23g*mu12*np.sqrt(1 - mu12**2))/2. + c21g*(-0.5*(mu12**2*np.sqrt(1 - mu12**2)*p2)/p1 + (np.sqrt(1 - mu12**2)*p2*(p1 + mu12*p2)*(0.7142857142857143 + (2*mu12**2)/7. + (mu12*(p1/p2 + p2/p1))/2.))/p3**2) + (b1g*np.sqrt(1 - mu12**2)*p2*(p1 + mu12*p2)*(0.7142857142857143 + (2*mu12**2)/7. + (mu12*(p1/p2 + p2/p1))/2.))/p3**2)*pk1*pk2 + (b1g*np.sqrt(1 - mu12**2)*p2*(p1 + mu12*p2)*(0.7142857142857143 + (2*mu13**2)/7. + (mu13*(p1/p3 + p3/p1))/2.)*pk1*pk3)/p3**2 + (b1g*np.sqrt(1 - mu12**2)*p2*(p1 + mu12*p2)*(0.7142857142857143 + (2*mu23**2)/7. + (mu23*(p2/p3 + p3/p2))/2.)*pk2*pk3)/p3**2))/p3**2)
+        return bispec
+        
+        # use symmetries to exploit this
     def precomputations(self, zmin, zmax, zbins, verbose=True):
 
         self.norm_P = 1  # initial setting, is overridden in next step
