@@ -1,7 +1,4 @@
-"""Tree-level EFT intrinsic-alignment bispectra on a (k1, k2, phi) grid.
-
-Expressions copied from threepoint_py branch eft (cosmology_numba.bispectrum_bggi/bgii/biii): basis
-transformation as in Bakx+ 2023, bispectra in the b1g, c21g, c22g, c23g basis of arXiv:2504.10009,
+"""Tree-level EFT intrinsic-alignment bispectra on a (k1, k2, phi) grid. Bispectra in the b1g, c21g, c22g, c23g basis of arXiv:2504.10009,
 in Limber (mu_i = 0, triangles in the plane of the sky).
 """
 import numpy as np
