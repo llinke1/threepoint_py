@@ -16,10 +16,10 @@ jax.config.update('jax_enable_x64', True)
 class cosmology_cloelib:
     """Growth factor, comoving distance and linear/non-linear P(k, z) from cloelib, splined.
 
-    Flat w0waCDM; sigma8 is matched by rescaling A_s. The splines (interpax, C2 cubic) cover 0 <= z <= zmax and
-    kmin <= k <= kmax; z outside that range or k > kmax raise a ValueError, and below kmin P(k) is
-    continued as P(kmin) (k / kmin)^n_s. All methods return JAX arrays and work inside jax.jit and jax.grad;
-    there the range cannot be checked and values outside it come out as NaN.
+    Flat w0waCDM; sigma8 is matched by rescaling A_s, and OmM = OmB + OmC + Omega_nu includes massive neutrinos.
+    The splines (interpax, C2 cubic) cover 0 <= z <= zmax and kmin <= k <= kmax; z outside that range or k > kmax
+    raise a ValueError, and below kmin P(k) is continued as P(kmin) (k / kmin)^n_s. All methods return JAX arrays
+    and work inside jax.jit and jax.grad; there the range cannot be checked and values outside it come out as NaN.
 
     Args:
         h, sigma8, OmB, OmC, nS, w, wa: cosmological parameters (Omega_k = 0).
@@ -36,7 +36,6 @@ class cosmology_cloelib:
                  nonlinear_model='mead2020', k_growth=1e-2):
         self.h, self.sigma8, self.OmB, self.OmC, self.nS = h, sigma8, OmB, OmC, nS
         self.w, self.wa, self.mnu = w, wa, mnu
-        self.OmM = OmB + OmC
 
         pars = dict(H0=100 * h, Omega_b0=OmB, Omega_cdm0=OmC, Omega_k0=0.0, As=2.1e-9, ns=nS,
                     mnu=mnu, N_mnu=1 if mnu > 0 else 0, w0=w, wa=wa, gamma_MG=0.0)
@@ -50,6 +49,7 @@ class cosmology_cloelib:
         k_mpc = self.k * h  # cloelib works in 1/Mpc and Mpc^3
 
         bg = CAMBBackground(**pars)
+        self.OmM = float(bg.Omega_m(np.array([0.0]))[0])  # with massive neutrinos, as in the lensing kernel
         lin = CAMBLinearPerturbations(bg, self.z)
         self.sigma8_camb = float(lin.sigma8_0())
         D = lin.growth_factor(self.z, np.array([k_growth]))[:, 0]

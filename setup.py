@@ -1,4 +1,4 @@
-from setuptools import setup
+from setuptools import setup, Extension
 
 setup(
     name='threepoint_py',
@@ -8,19 +8,22 @@ setup(
     author='Laila Linke',
     author_email='laila.linke@uibk.ac.at',
     packages=['threepoint_py'],
+    # glibc only provides its vectorised exp and log with -ffast-math. It must not reach the linker,
+    # where it would flush denormals to zero in the whole python process.
+    ext_modules=[Extension('threepoint_py.bihalofit_clib',
+                           sources=['threepoint_py/src/bihalofit.c'],
+                           extra_compile_args=['-O3', '-std=c99', '-ffast-math', '-fopenmp-simd', '-Wall', '-Wextra'],
+                           extra_link_args=['-lm'])],
     install_requires=['numpy',
-                      'scipy',
-                      'numba',
-                      'tensorflow',
-                      'tqdm',
-                      'tf_keras',
-                      'baccoemu'],
+                      'jax',
+                      'interpax',
+                      'cloelib[camb]>=0.11',
+                      'cubature'],
+    license='GPL-3.0-or-later',
     classifiers=[
         'Development Status :: 3 - Alpha',
-        'Environment :: GPU :: NVIDIA CUDA :: 12 :: 12.1'
         'Intended Audience :: Science/Research',
-        'License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)',  
-        'Operating System :: POSIX :: Linux',        
+        'Operating System :: POSIX :: Linux',
         'Programming Language :: Python :: 3',
         'Topic :: Scientific/Engineering :: Astronomy',
     ],

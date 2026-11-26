@@ -4,6 +4,7 @@ threepoint_py.egg-info/
 build/
 test/
 *.npy
+*.so
 nofz/
 outputs/
 *__pycache__*

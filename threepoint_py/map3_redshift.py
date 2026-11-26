@@ -6,7 +6,7 @@ and
     w(z)   = dchi/dz W_1 W_2 W_3 / chi^4,   W = W_G for a lensing leg (g), W_I for an IA leg (i)
     W_G(z) = 3/2 Omega_m (H0/c)^2 (1 + z) chi g(z),    g(z) = int dz' n(z') max(0, 1 - chi(z) / chi(z'))
     W_I(z) = f_IA(z) n(z) / (dchi/dz),                f_IA(z) = -C1 rho_crit Omega_m0 / D(z)
-The EFT biases carry the IA amplitude in units of C1 rho_crit Omega_m0 / D (b_K ~ 2 A_IA, see bispectra.py).
+The EFT biases carry the IA amplitude in units of C1 rho_crit Omega_m0 / D (b_K ~ 2 A_IA, see bispectra_ia.py).
 All three legs share one n(z), which is what the permutation sums in eft_ia_bispectra assume.
 """
 import warnings
