@@ -14,7 +14,7 @@ Units are $k$ in $h$/Mpc and distances in Mpc/$h$. The previous version of the c
 
 Installation is possible via
 `pip install .`
-or, to work in the repository, `pip install -e .`. Both compile the C code of `bispectra_dmo.py` and need a C compiler. Prerequisites are `numpy`, `jax`, `interpax`, `cloelib[camb]` and `cubature`, which are installed automatically via pip.
+or, to work in the repository, `pip install -e .`. Both compile the C code of `bispectra_dmo.py` and need a C compiler, on macOS the Xcode command line tools (`xcode-select --install`). Prerequisites are `numpy`, `jax`, `interpax`, `cloelib[camb]` and `cubature`, which are installed automatically via pip.
 
 Examples for how to use the code are in the notebooks in the folder `example_notebooks/`.
 

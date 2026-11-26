@@ -4,7 +4,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+// The math.h of macOS defines M_PI also in strict C99
+#ifndef M_PI
 #define M_PI 3.14159265358979323846
+#endif
 #define LN10 2.30258509299404568402
 
 #define INLINE static inline __attribute__((always_inline))

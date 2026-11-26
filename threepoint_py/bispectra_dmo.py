@@ -9,8 +9,11 @@ from .map3_redshift import C_OVER_H0
 
 
 ## Link compiled library ##
-_clib = ct.CDLL(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                             "bihalofit_clib" + sysconfig.get_config_var("EXT_SUFFIX")))
+_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                     "bihalofit_clib" + sysconfig.get_config_var("EXT_SUFFIX"))
+if not os.path.exists(_path):
+    raise ImportError("The C library of BiHalofit is not built, run `pip install -e .` in the repository.")
+_clib = ct.CDLL(_path)
 _ci, _cd, _p_f64 = ct.c_int, ct.c_double, ndpointer(np.float64, flags="C_CONTIGUOUS")
 _fit_argtypes = [_cd, _cd, _p_f64, _ci, _p_f64, _cd, _cd, _ci, _p_f64]
 _clib.bihalofit_scales.restype = None
