@@ -1,11 +1,4 @@
-from .cosmology import cosmology
-from .limber import limber
-from .cosmology_numba import cosmology_numba
-from .apertureStatistics import apertureStatistics
-from .apertureStatistics_starlet import apertureStatistics_starlet
-from .apertureStatistics_z_dependent import apertureStatistics_z_dependent
-from .covariances import covs_3D_matter
-from .cosmopower_NN import cosmopower_NN 
-from .cosebis import cosebis
-from .cosebis_z_dependent import cosebis_z_dependent
-from .xipm import xipm
+from .cosmo import cosmology_cloelib
+from .bispectra import eft_ia_bispectra
+from .integration_temp import map3_at_z, map3_at_z_cubature
+from .map3_redshift import map3_redshift

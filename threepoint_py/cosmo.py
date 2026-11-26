@@ -1,19 +1,25 @@
-"""Background and matter power spectra from cloelib (CAMB backend), splined.
+"""Background and matter power spectra from cloelib (CAMB backend), splined with interpax (JAX).
 """
 import numpy as np
-from scipy.interpolate import CubicSpline, RectBivariateSpline
+import jax
+import jax.numpy as jnp
+import interpax
 from cloelib.cosmology.camb_cosmology import (
     CAMBBackground,
     CAMBLinearPerturbations,
     CAMBNonLinearPerturbations,
 )
 
+jax.config.update('jax_enable_x64', True)
+
 
 class cosmology_cloelib:
     """Growth factor, comoving distance and linear/non-linear P(k, z) from cloelib, splined.
 
-    Flat w0waCDM; sigma8 is matched by rescaling A_s. The splines cover 0 <= z <= zmax and
-    kmin <= k <= kmax; outside that range a ValueError is raised.
+    Flat w0waCDM; sigma8 is matched by rescaling A_s. The splines (interpax, C2 cubic) cover 0 <= z <= zmax and
+    kmin <= k <= kmax; z outside that range or k > kmax raise a ValueError, and below kmin P(k) is
+    continued as P(kmin) (k / kmin)^n_s. All methods return JAX arrays and work inside jax.jit and jax.grad;
+    there the range cannot be checked and values outside it come out as NaN.
 
     Args:
         h, sigma8, OmB, OmC, nS, w, wa: cosmological parameters (Omega_k = 0).
@@ -51,19 +57,25 @@ class cosmology_cloelib:
         nonlin = CAMBNonLinearPerturbations(bg, lin, self.z, nonlinear_model=nonlinear_model)
         pk_nl = nonlin.matter_power_spectrum(self.z, k_mpc) * h**3
         chi = bg.comoving_distance(self.z) * h
+        dchi_dz = h / bg.hubble_parameter(self.z, units='1/Mpc')  # c / H(z)
 
-        self._D = CubicSpline(self.z, D)
-        self._chi = CubicSpline(self.z, chi)
-        self._lnpk_lin = RectBivariateSpline(self.z, np.log(self.k), np.log(pk_lin))
-        self._lnpk_nl = RectBivariateSpline(self.z, np.log(self.k), np.log(pk_nl))
+        self._D = interpax.Interpolator1D(self.z, D, method='cubic2')
+        self._chi = interpax.Interpolator1D(self.z, chi, method='cubic2')
+        self._dchi_dz = interpax.Interpolator1D(self.z, dchi_dz, method='cubic2')
+        self._lnpk_lin = interpax.Interpolator2D(self.z, np.log(self.k), np.log(pk_lin), method='cubic2')
+        self._lnpk_nl = interpax.Interpolator2D(self.z, np.log(self.k), np.log(pk_nl), method='cubic2')
 
     def growth_factor(self, z):
         """Linear growth factor D(z), normalised to D(0) = 1."""
-        return self._D(self._in_range(z, self.z, 'z'))
+        return self._eval(self._D, self._in_range(z, self.z, 'z'))
 
     def comoving_distance(self, z):
         """Comoving distance chi(z) [Mpc/h] (equal to f_K(z) for a flat universe)."""
-        return self._chi(self._in_range(z, self.z, 'z'))
+        return self._eval(self._chi, self._in_range(z, self.z, 'z'))
+
+    def dchi_dz(self, z):
+        """dchi/dz = c / H(z) [Mpc/h]."""
+        return self._eval(self._dchi_dz, self._in_range(z, self.z, 'z'))
 
     def pk_lin(self, k, z):
         """Linear matter P(k, z) [(Mpc/h)^3], k in h/Mpc; k and z broadcast against each other."""
@@ -74,12 +86,22 @@ class cosmology_cloelib:
         return self._pk(self._lnpk_nl, k, z)
 
     def _pk(self, spline, k, z):
-        z, k = np.broadcast_arrays(self._in_range(z, self.z, 'z'), self._in_range(k, self.k, 'k'))
-        return np.exp(spline.ev(z, np.log(k)))
+        # below kmin: primordial slope P(kmin) (k / kmin)^n_s (cloelib's own extrapolation there is wrong)
+        k = self._in_range(k, self.k, 'k', check_low=False)
+        z, k = jnp.broadcast_arrays(self._in_range(z, self.z, 'z'), k)
+        kc = jnp.maximum(k, self.k[0])
+        lnp = spline(z.ravel(), jnp.log(kc).ravel()).reshape(k.shape)
+        return jnp.exp(lnp) * (k / kc)**self.nS
 
     @staticmethod
-    def _in_range(x, grid, name):
-        x = np.asarray(x, dtype=float)
-        if np.any(x < grid[0]) or np.any(x > grid[-1]):
-            raise ValueError(f'{name} outside the spline range [{grid[0]:g}, {grid[-1]:g}]')
+    def _eval(spline, x):
+        return spline(x.ravel()).reshape(x.shape)
+
+    @staticmethod
+    def _in_range(x, grid, name, check_low=True):
+        x = jnp.asarray(x, dtype=float)
+        if not isinstance(x, jax.core.Tracer):  # concrete input: check; traced (jit, grad): NaN outside
+            xn = np.asarray(x)
+            if np.any(xn > grid[-1]) or (check_low and np.any(xn < grid[0])):
+                raise ValueError(f'{name} outside the spline range [{grid[0]:g}, {grid[-1]:g}]')
         return x
