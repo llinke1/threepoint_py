@@ -2,6 +2,8 @@
 in Limber (mu_i = 0, triangles in the plane of the sky).
 Evaluated with JAX: P(k) once per call, the expressions jit-compiled.
 """
+from functools import partial
+
 import jax
 import jax.numpy as jnp
 
@@ -36,16 +38,37 @@ def _biii(p1, p2, p3, pk1, pk2, pk3, b1g, c21g, c22g, c23g):
     return bispec
 
 
-@jax.jit
-def _ggi(k1, k2, k3, P1, P2, P3, c):
-    """B_IGG + B_GIG + B_GGI."""
-    return _bggi(k2, k3, k1, P2, P3, P1, *c) + _bggi(k1, k3, k2, P1, P3, P2, *c) + _bggi(k1, k2, k3, P1, P2, P3, *c)
+# legs: which permutations to add up, named by the legs on k1, k2, k3 (g lensing, i intrinsic). With all legs in one
+# redshift bin a term is the sum of all of them; with the legs in different bins each one is needed separately.
+
+@partial(jax.jit, static_argnames='legs')
+def _ggi(k1, k2, k3, P1, P2, P3, c, legs=('igg', 'gig', 'ggi')):
+    """B_IGG + B_GIG + B_GGI, or only the terms in legs (_bggi has its intrinsic leg last)."""
+    if not set(legs) <= {'igg', 'gig', 'ggi'}:
+        raise ValueError(f"legs of GGI: a tuple of 'igg', 'gig', 'ggi', not {legs}")
+    B = 0.
+    if 'igg' in legs:
+        B += _bggi(k2, k3, k1, P2, P3, P1, *c)
+    if 'gig' in legs:
+        B += _bggi(k1, k3, k2, P1, P3, P2, *c)
+    if 'ggi' in legs:
+        B += _bggi(k1, k2, k3, P1, P2, P3, *c)
+    return B
 
 
-@jax.jit
-def _gii(k1, k2, k3, P1, P2, P3, c):
-    """B_IIG + B_GII + B_IGI."""
-    return _bgii(k3, k1, k2, P3, P1, P2, *c) + _bgii(k1, k2, k3, P1, P2, P3, *c) + _bgii(k2, k1, k3, P2, P1, P3, *c)
+@partial(jax.jit, static_argnames='legs')
+def _gii(k1, k2, k3, P1, P2, P3, c, legs=('iig', 'gii', 'igi')):
+    """B_IIG + B_GII + B_IGI, or only the terms in legs (_bgii has its lensing leg first)."""
+    if not set(legs) <= {'iig', 'gii', 'igi'}:
+        raise ValueError(f"legs of GII: a tuple of 'iig', 'gii', 'igi', not {legs}")
+    B = 0.
+    if 'iig' in legs:
+        B += _bgii(k3, k1, k2, P3, P1, P2, *c)
+    if 'gii' in legs:
+        B += _bgii(k1, k2, k3, P1, P2, P3, *c)
+    if 'igi' in legs:
+        B += _bgii(k2, k1, k3, P2, P1, P3, *c)
+    return B
 
 
 @jax.jit
@@ -54,7 +77,8 @@ def _iii(k1, k2, k3, P1, P2, P3, c):
 
 
 class eft_ia_bispectra:
-    """GGI, GII and III bispectra of the EFT of IA at tree level, each summed over its permutations.
+    """GGI, GII and III bispectra of the EFT of IA at tree level, each summed over its permutations (or, for legs in
+    different redshift bins, only some of them: legs).
 
     G is a matter (lensing) leg, I an intrinsic-alignment leg. For input k [h/Mpc] and phi the outputs
     have shape (len(k), len(k), len(phi)), indexed [k1, k2, phi], with
@@ -74,29 +98,31 @@ class eft_ia_bispectra:
         self.bk, self.bkk, self.bdk, self.bt = bk, bkk, bdk, bt
         self.NL = NL
 
-    def ggi(self, k, phi, z):
-        """B_IGG + B_GIG + B_GGI."""
-        return _ggi(*self._grid(k, phi, z), self._coefficients())
+    def ggi(self, k, phi, z, legs=('igg', 'gig', 'ggi')):
+        """B_IGG + B_GIG + B_GGI, or only the terms in legs, e.g. ('igg',) = intrinsic leg on k1."""
+        return _ggi(*self._grid(k, phi, z), self._coefficients(), legs=tuple(legs))
 
-    def gii(self, k, phi, z):
-        """B_IIG + B_GII + B_IGI."""
-        return _gii(*self._grid(k, phi, z), self._coefficients())
+    def gii(self, k, phi, z, legs=('iig', 'gii', 'igi')):
+        """B_IIG + B_GII + B_IGI, or only the terms in legs, e.g. ('gii',) = lensing leg on k1."""
+        return _gii(*self._grid(k, phi, z), self._coefficients(), legs=tuple(legs))
 
     def iii(self, k, phi, z):
         """B_III."""
         return _iii(*self._grid(k, phi, z), self._coefficients())
 
-    def triangles(self, term, k1, k2, k3, z):
-        """B for arbitrary triangles: term 'ggi', 'gii' or 'iii' (summed over permutations), k1, k2, k3 [h/Mpc]
-        of one shape. Inputs are padded to a power-of-two length, so that jit compiles only a few shapes."""
+    def triangles(self, term, k1, k2, k3, z, legs=None):
+        """B for arbitrary triangles: term 'ggi', 'gii' or 'iii' (all permutations, or only legs as in ggi, gii),
+        k1, k2, k3 [h/Mpc] of one shape. Inputs are padded to a power-of-two length, so that jit compiles only a few
+        shapes."""
         f = {'ggi': _ggi, 'gii': _gii, 'iii': _iii}[term]
+        kwargs = {} if legs is None else {'legs': tuple(legs)}
         pk = self.cosmo.pk_nl if self.NL else self.cosmo.pk_lin
         shape = jnp.shape(k1)
         k = [jnp.ravel(jnp.asarray(q, dtype=float)) for q in (k1, k2, k3)]
         n = k[0].size
         pad = (1 << max(n - 1, 0).bit_length()) - n
         args = [jnp.pad(q, (0, pad), mode='edge') for q in k + [pk(q, z) for q in k]]
-        return f(*args, self._coefficients())[:n].reshape(shape)
+        return f(*args, self._coefficients(), **kwargs)[:n].reshape(shape)
 
     def _grid(self, k, phi, z):
         """k1, k2, k3 on the grid and P(k): P(k1), P(k2) from the 1D k (broadcast), P(k3) on the grid."""
