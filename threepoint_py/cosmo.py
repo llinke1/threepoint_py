@@ -32,7 +32,7 @@ class cosmology_cloelib:
     """
 
     def __init__(self, h=0.7, sigma8=0.8, OmB=0.05, OmC=0.25, nS=0.96, w=-1.0, wa=0.0, mnu=0.0,
-                 zmax=3.0, nz=100, kmin=1e-4, kmax=100.0, nk=500,
+                 zmin=0.001, zmax=3.0, nz=100, kmin=1e-4, kmax=100.0, nk=500,
                  nonlinear_model='mead2020', k_growth=1e-2):
         self.h, self.sigma8, self.OmB, self.OmC, self.nS = h, sigma8, OmB, OmC, nS
         self.w, self.wa, self.mnu = w, wa, mnu
@@ -44,7 +44,8 @@ class cosmology_cloelib:
         pars['As'] *= (sigma8 / s8)**2
         self.As = pars['As']
 
-        self.z = np.linspace(0.0, zmax, nz)
+        self.zmin, self.zmax = zmin, zmax
+        self.z = np.linspace(zmin, zmax, nz)
         self.k = np.geomspace(kmin, kmax, nk)  # h/Mpc
         k_mpc = self.k * h  # cloelib works in 1/Mpc and Mpc^3
 
@@ -59,11 +60,11 @@ class cosmology_cloelib:
         chi = bg.comoving_distance(self.z) * h
         dchi_dz = h / bg.hubble_parameter(self.z, units='1/Mpc')  # c / H(z)
 
-        self._D = interpax.Interpolator1D(self.z, D, method='cubic2')
-        self._chi = interpax.Interpolator1D(self.z, chi, method='cubic2')
-        self._dchi_dz = interpax.Interpolator1D(self.z, dchi_dz, method='cubic2')
-        self._lnpk_lin = interpax.Interpolator2D(self.z, np.log(self.k), np.log(pk_lin), method='cubic2')
-        self._lnpk_nl = interpax.Interpolator2D(self.z, np.log(self.k), np.log(pk_nl), method='cubic2')
+        self._D = interpax.Interpolator1D(self.z, D, method='cubic2', extrap=0.)
+        self._chi = interpax.Interpolator1D(self.z, chi, method='cubic2', extrap=0.)
+        self._dchi_dz = interpax.Interpolator1D(self.z, dchi_dz, method='cubic2', extrap=0.)
+        self._lnpk_lin = interpax.Interpolator2D(self.z, np.log(self.k), np.log(pk_lin), method='cubic2', extrap=-30.)
+        self._lnpk_nl = interpax.Interpolator2D(self.z, np.log(self.k), np.log(pk_nl), method='cubic2', extrap=-30.)
 
     def growth_factor(self, z):
         """Linear growth factor D(z), normalised to D(0) = 1."""
@@ -87,7 +88,7 @@ class cosmology_cloelib:
 
     def _pk(self, spline, k, z):
         # below kmin: primordial slope P(kmin) (k / kmin)^n_s (cloelib's own extrapolation there is wrong)
-        k = self._in_range(k, self.k, 'k', check_low=False)
+        # k = self._in_range(k, self.k, 'k', check_low=False)
         z, k = jnp.broadcast_arrays(self._in_range(z, self.z, 'z'), k)
         kc = jnp.maximum(k, self.k[0])
         lnp = spline(z.ravel(), jnp.log(kc).ravel()).reshape(k.shape)
