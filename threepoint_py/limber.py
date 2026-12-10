@@ -5,8 +5,8 @@ import functools
 
 jax.config.update('jax_enable_x64', True)
 
-c_over_H0 = 2997.92458  # c / H0 [Mpc/h], as in map3_redshift
-c1_rhocrit = 0.0134  # NLA normalisation C1 rho_crit, as in map3_redshift
+c_over_H0 = 2997.92458  # c / H0 [Mpc/h]
+c1_rhocrit = 0.0134  # NLA normalisation C1 rho_crit
 
 
 def interpolate_previous(z, x_nodes, y_nodes):
@@ -42,7 +42,7 @@ class limber:
         zmin, zmax: redshift range of cosmo.
     """
 
-    def __init__(self, cosmo, nzs, deltaZs=None, ninterp=5, zinterp=None, nz_nodes="zmid"):
+    def __init__(self, cosmo, nzs, deltaZs=None, ninterp=5, zinterp=None, nz_nodes="zlow"):
         self.cosmo = cosmo
         self._pref_GG = 1.5 * self.cosmo.OmM / c_over_H0**2
 
@@ -89,15 +89,12 @@ class limber:
             nz = jnp.asarray(nzs[i][2])
             dzs = zhigh - zlow
 
-            # Normalise
-            norm = jnp.sum(nz * dzs)
-            nz_norm = nz / norm
-
-            # Step-wise constant ("previous") interpolation
             if self.nz_nodes == "zmid":
                 zmid = 0.5 * (zlow + zhigh)
+                nz_norm = nz / jnp.sum(nz[:-1] * jnp.diff(zmid)) # step k covers [zmid_k, zmid_{k+1})
                 ps.append(functools.partial(self._p_of_z, zmid=zmid, nz_norm=nz_norm))
             else:
+                nz_norm = nz / jnp.sum(nz * dzs)
                 znodes = self._step_nodes(zlow, zhigh, self.nz_nodes)
                 ps.append(functools.partial(self._p_of_z, zmid=znodes, nz_norm=jnp.append(nz_norm, 0.)))
 

@@ -5,7 +5,7 @@ import sysconfig
 import numpy as np
 from numpy.ctypeslib import ndpointer
 
-from .map3_redshift import C_OVER_H0
+c_over_H0 = 2997.92458  # c / H0 [Mpc/h]
 
 
 ## Link compiled library ##
@@ -126,5 +126,5 @@ class BispectrumDMO:
         lnp = self._lnp(z)
         # The tree level does not depend on the scales
         scales = self._scales(lnp, z) if z <= 10. else np.array([1., -2., 1.])
-        om_z = self.cosmo.OmM*(1.+z)**3*(float(self.cosmo.dchi_dz(z))/C_OVER_H0)**2
+        om_z = self.cosmo.OmM*(1.+z)**3*(float(self.cosmo.dchi_dz(z))/c_over_H0)**2
         return self.lnk0, self.dlnk, lnp, len(lnp), scales, om_z, self.cosmo.nS, int(z > 10.)
